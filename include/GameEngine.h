@@ -129,5 +129,7 @@ private:
     int pendingGold = 0;
     int pendingXP = 0;
 
+    int pendingCounters = 0;
+
     int selectedStreakCount = 0;
 };

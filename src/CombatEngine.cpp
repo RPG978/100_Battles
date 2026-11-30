@@ -12,6 +12,9 @@ void CombatEngine::start(Player& p, Enemy& e)
     playerDead = false;
     enemyDead = false;
     combatOver = false;
+
+    successfulCounters = 0;
+
     playerDefending = false;
     enemyDefending = false;
 
@@ -128,12 +131,7 @@ void CombatEngine::playerAttack(Player& p, Enemy& e) {
     playerState.health = p.getCurrentHealth();
 
     if (e.current_health <= 0) {
-        std::cout << e.getName() << " has been defeated!\n";
-        
-        combatResult = CombatResult::Victory;
-        
-        enemyDead = true;
-        combatOver = true;
+        handleEnemyDefeat(e);
         return;
     }
 
@@ -225,7 +223,39 @@ void CombatEngine::enemyAttack(Player& p, Enemy& e) {
     addCombatEvent(ss.str());
 
     p.setCurrentHealth(p.getCurrentHealth() - dmgTotal);
+
     if (p.getCurrentHealth() < 0) p.setCurrentHealth(0);
+
+    // Counter Attack calc
+    if (playerDefending)
+    {
+        successfulCounters++;
+        int counterDamage = calculateCounterDamage(p);
+
+        e.current_health -= counterDamage;
+
+        if (e.current_health < 0)
+            e.current_health = 0;
+
+        enemyState.health =
+            e.current_health;
+
+        if (e.current_health <= 0)
+        {
+            handleEnemyDefeat(e);
+            return;
+        }
+
+        std::stringstream ss;
+
+        ss << "Counterattack! "
+            << p.getName()
+            << " deals "
+            << counterDamage
+            << " damage.";
+
+        addCombatEvent(ss.str());
+    }
 
     std::cout << p.getName() << "'s HP: " << p.getCurrentHealth() << "\n";
 
@@ -342,12 +372,26 @@ void CombatEngine::updateCombatState(CombatState& state, bool didAttack, bool di
     }
 }
 
-void CombatEngine::awardRewards(Player& player, const Enemy& enemy) {
-    player.addGold(enemy.rewardGold);
-    player.addXP(enemy.rewardXP);
+void CombatEngine::awardRewards(
+    Player& player,
+    const Enemy& enemy)
+{
+    int bonusGold =
+        successfulCounters;
 
-    if (enemy.rewardLoot) {
-        player.equipWeapon(enemy.rewardLoot); // minimalist for now
+    int bonusXP =
+        successfulCounters * 2;
+
+    player.addGold(
+        enemy.rewardGold + bonusGold);
+
+    player.addXP(
+        enemy.rewardXP + bonusXP);
+
+    if (enemy.rewardLoot)
+    {
+        player.equipWeapon(
+            enemy.rewardLoot);
     }
 }
 
@@ -382,4 +426,36 @@ void CombatEngine::addCombatEvent(const std::string& message)
     combatEvents.push_back(message);
 
     std::cout << message << '\n';
+}
+
+void CombatEngine::handleEnemyDefeat(Enemy& e)
+{
+    addCombatEvent(
+        e.getName() + " has been defeated!");
+
+    std::cout
+        << e.getName()
+        << " has been defeated!\n";
+
+    combatResult = CombatResult::Victory;
+
+    enemyDead = true;
+    combatOver = true;
+}
+
+int CombatEngine::calculateCounterDamage(
+    const Player& p)
+{
+    constexpr float COUNTER_MULTIPLIER = 0.25f;
+
+    return std::max(
+        1,
+        static_cast<int>(
+            p.getTotalAttack() *
+            COUNTER_MULTIPLIER));
+}
+
+int CombatEngine::getSuccessfulCounters() const
+{
+    return successfulCounters;
 }

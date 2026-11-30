@@ -74,6 +74,7 @@ public:
 
     void addCombatEvent(const std::string& message);
 
+    int getSuccessfulCounters() const;
 
 #ifdef UNIT_TEST
     CombatState& getMutablePlayerState() { return playerState; }
@@ -160,5 +161,7 @@ private:
 
     std::vector<std::string> combatEvents;
 
-
+    void handleEnemyDefeat(Enemy& e);
+    int calculateCounterDamage(const Player& p);
+    int successfulCounters = 0;
 };

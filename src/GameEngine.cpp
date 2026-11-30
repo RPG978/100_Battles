@@ -144,6 +144,7 @@ void GameEngine::startBattleStreak(int count)
 
     pendingGold = 0;
     pendingXP = 0;
+    pendingCounters = 0;
 
     state = GameState::Combat;
 
@@ -250,6 +251,14 @@ void GameEngine::updateCombat()
 
         collectRewards(*currentEnemy);
 
+        pendingCounters +=
+            combatEngine.getSuccessfulCounters();
+
+        std::cout
+            << "[DEBUG] Pending Counters: "
+            << pendingCounters
+            << "\n";
+
         if (--streakRemaining > 0)
         {
             startCombat();
@@ -260,8 +269,18 @@ void GameEngine::updateCombat()
             player1->addGold(pendingGold * selectedStreakCount);
             player1->addXP(pendingXP * selectedStreakCount);
 
+            int counterGold =
+                pendingCounters;
+
+            int counterXP =
+                pendingCounters * 2;
+
+            player1->addGold(counterGold);
+            player1->addXP(counterXP);
+
             pendingGold = 0;
             pendingXP = 0;
+            pendingCounters = 0;
 
             if (selectedStreakCount >= 100) {
 
@@ -285,6 +304,7 @@ void GameEngine::updateCombat()
 
         pendingGold = 0;
         pendingXP = 0;
+        pendingCounters = 0;
 
         state = GameState::Exploring;
         enterCamp();
@@ -297,6 +317,7 @@ void GameEngine::updateCombat()
 
         pendingGold = 0;
         pendingXP = 0;
+        pendingCounters = 0;
 
         setLastDeathPenalty(
             combatEngine.getLastLostGold(),
