@@ -84,7 +84,7 @@ void DrawCampUI(GameEngine& engine, UIState& uiState)
         wStats.defense);
 
     if (ImGui::Button("Buy Weapon")) {
-        if (engine.purchase(engine.currentRotation.weapon, engine.currentRotation.weaponPrice)) {
+        if (engine.purchase(engine.currentRotation.weapon)) {
             ImGui::Text("Purchased!");
         }
         else {
@@ -100,7 +100,7 @@ void DrawCampUI(GameEngine& engine, UIState& uiState)
         aStats.attack,
         aStats.defense);
     if (ImGui::Button("Buy Armor")) {
-        if (engine.purchase(engine.currentRotation.armor, engine.currentRotation.armorPrice)) {
+        if (engine.purchase(engine.currentRotation.armor)) {
             ImGui::Text("Purchased!");
         }
         else {
@@ -116,7 +116,7 @@ void DrawCampUI(GameEngine& engine, UIState& uiState)
         acStats.attack,
         acStats.defense);
     if (ImGui::Button("Buy Accessory")) {
-        if (engine.purchase(engine.currentRotation.accessory, engine.currentRotation.accessoryPrice)) {
+        if (engine.purchase(engine.currentRotation.accessory)) {
             ImGui::Text("Purchased!");
         }
         else {

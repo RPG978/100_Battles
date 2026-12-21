@@ -31,7 +31,9 @@ add_library(game
     src/ui/ImGuiLayer.cpp
     src/ui/MainMenuUI.cpp
     src/ui/CombatUI.cpp
-    src/ui/DebugUI.cpp
+    src/ui/EnemyInfoUI.cpp
+    src/ui/DjinnWishUI.cpp
+    src/ui/VictorySummaryUI.cpp
     src/ui/ConfirmCharacterUI.cpp
     src/ui/ChooseBattleCountUI.cpp
     src/ui/CampUI.cpp

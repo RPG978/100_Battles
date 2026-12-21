@@ -5,14 +5,6 @@
 #include <algorithm>
 #include <vector>
 
-std::optional<RolledArchetype> warriorRoll;
-std::optional<RolledArchetype> rogueRoll;
-std::optional<RolledArchetype> mageRoll;
-
-std::vector<Weapon*> weaponPool;
-std::vector<Armor*> armorPool;
-std::vector<Accessory*> accessoryPool;
-
 GameEngine::GameEngine(DatabaseManager* db)
     : db(db)
 {
@@ -83,25 +75,17 @@ void GameEngine::startNewGame()
 
 void GameEngine::chooseArchetype(Archetype type)
 {
-    std::cout << "[DEBUG] chooseArchetype called with type=" << ArchetypeToString(type) << "\n";
+    setSelectedRoll(type);
 
-    ArchetypeData* data = nullptr;
-
-    switch (type)
-    {
-    case Archetype::Warrior: data = &warriorData; break;
-    case Archetype::Rogue:   data = &rogueData;   break;
-    case Archetype::Mage:    data = &mageData;    break;
+    if (!selectedRoll) {
+        std::cerr << "[ERROR] Invalid archetype selection.\n";
+        return;
     }
 
-    player1 = Player("Player", data->baseStats);
+    player1.emplace("Player", selectedRoll->rolledStats);
     player1->setGold(50);
 
-    std::cout << "[DEBUG] Player created with HP=" << player1->getCurrentHealth()
-        << " Gold=" << player1->getGold() << "\n";
-
     state = GameState::Exploring;
-    std::cout << "[DEBUG] GameState set to Exploring\n";
 }
 
 void GameEngine::update()
@@ -137,8 +121,27 @@ void GameEngine::collectRewards(const Enemy& enemy)
         << " xp\n";
 }
 
-void GameEngine::startBattleStreak(int count)
+bool GameEngine::startBattleStreak(int count)
 {
+    // Validate game state
+    if (state != GameState::Exploring) {
+        std::cerr << "[ERROR] Cannot start streak in current state.\n";
+        return false;
+    }
+
+    // Validate player existence
+    if (!player1) {
+        std::cerr << "[ERROR] Cannot start streak without player.\n";
+        return false;
+    }
+
+    // Validate streak boundaries
+    if (count < 1 || count > 100) {
+        std::cerr << "[ERROR] Invalid streak count: "
+            << count << "\n";
+        return false;
+    }
+
     selectedStreakCount = count;
     streakRemaining = count;
 
@@ -149,6 +152,8 @@ void GameEngine::startBattleStreak(int count)
     state = GameState::Combat;
 
     startCombat();
+
+    return true;
 }
 
 void GameEngine::startCombat()
@@ -225,11 +230,24 @@ void GameEngine::tryRun()
 
 void GameEngine::setSelectedRoll(Archetype type)
 {
+    selectedRoll.reset();
+
     switch (type)
     {
-    case Archetype::Warrior: selectedRoll = warriorRoll; break;
-    case Archetype::Rogue:   selectedRoll = rogueRoll;   break;
-    case Archetype::Mage:    selectedRoll = mageRoll;    break;
+    case Archetype::Warrior:
+        selectedRoll = warriorRoll;
+        break;
+
+    case Archetype::Rogue:
+        selectedRoll = rogueRoll;
+        break;
+
+    case Archetype::Mage:
+        selectedRoll = mageRoll;
+        break;
+
+    default:
+        break;
     }
 }
 
@@ -410,23 +428,53 @@ StoreRotation GameEngine::generateStoreRotation(int playerLevel)
     return rotation;
 }
 
-bool GameEngine::purchase(Item* item, int price)
+bool GameEngine::purchase(Item* item)
 {
-    if (!player1) return false;
+    if (!player1 || !item)
+        return false;
 
-    if (player1->getGold() >= price) {
+    if (uiState != UIState::Camp)
+        return false;
+
+    int price = -1;
+
+    if (item == currentRotation.weapon)
+        price = currentRotation.weaponPrice;
+    else if (item == currentRotation.armor)
+        price = currentRotation.armorPrice;
+    else if (item == currentRotation.accessory)
+        price = currentRotation.accessoryPrice;
+
+    if (price < 0)
+        return false;
+
+    if (player1->getGold() < price)
+        return false;
+
+    // Validate the equipment type before charging the player.
+    if (auto* weapon = dynamic_cast<Weapon*>(item))
+    {
         player1->spendGold(price);
-        // Equip based on type
-        if (auto w = dynamic_cast<Weapon*>(item)) player1->equipWeapon(w);
-        else if (auto a = dynamic_cast<Armor*>(item)) player1->equipArmor(a);
-        else if (auto ac = dynamic_cast<Accessory*>(item)) player1->equipAccessory(ac);
-
-        Stats totals = player1->getTotalStats();
-        player1->recalculateHealth();
-
-        return true; // purchase succeeded
+        player1->equipWeapon(weapon);
     }
-    return false; // not enough gold
+    else if (auto* armor = dynamic_cast<Armor*>(item))
+    {
+        player1->spendGold(price);
+        player1->equipArmor(armor);
+    }
+    else if (auto* accessory = dynamic_cast<Accessory*>(item))
+    {
+        player1->spendGold(price);
+        player1->equipAccessory(accessory);
+    }
+    else
+    {
+        return false;
+    }
+
+    player1->recalculateHealth();
+
+    return true;
 }
 
 void GameEngine::insertCustomItem(int attack, int defense, int rarity, bool fire, bool ice)

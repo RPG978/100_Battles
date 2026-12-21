@@ -24,8 +24,9 @@ void DrawChooseBattleCountUI(GameEngine& engine, UIState& uiState)
     ImGui::Spacing();
 
     if (ImGui::Button("Start")) {
-        engine.startBattleStreak(streak);
-        uiState = UIState::InGame;
+        if (engine.startBattleStreak(streak)) {
+            uiState = UIState::InGame;
+        }
     }
 
     ImGui::End();

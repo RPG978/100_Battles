@@ -13,6 +13,7 @@
 #include <map>
 #include <optional>
 #include <memory>
+#include <vector>
 
 enum class GameState {
     MainMenu,
@@ -67,7 +68,7 @@ public:
     void setSelectedRoll(Archetype type);
     RolledArchetype& getSelectedRoll();
 
-    void startBattleStreak(int count);
+    bool startBattleStreak(int count);
     void updateCombat();
 
     void setLastDeathPenalty(int gold, int xp) {
@@ -82,7 +83,7 @@ public:
     void insertCustomItem(int attack, int defense, int rarity, bool fire, bool ice);
 
     StoreRotation generateStoreRotation(int playerLevel);
-    bool purchase(Item* item, int price);
+    bool purchase(Item* item);
     StoreRotation currentRotation;
 
     void collectRewards(const Enemy& enemy);
@@ -96,6 +97,14 @@ public:
     void clearCombatEvents();
 
 private:
+    std::optional<RolledArchetype> warriorRoll;
+    std::optional<RolledArchetype> rogueRoll;
+    std::optional<RolledArchetype> mageRoll;
+
+    std::vector<Weapon*> weaponPool;
+    std::vector<Armor*> armorPool;
+    std::vector<Accessory*> accessoryPool;
+
     std::optional<Player> player1;
 
     Player player2;
