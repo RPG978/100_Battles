@@ -299,8 +299,19 @@ TEST_CASE("Damage stays within expected range") {
         );
 
         // Expected range: attack * 0.9 to attack * 1.1, after defense multiplier
-        int minExpected = static_cast<int>(playerStats.attack * 0.9 * (1.0 - defenderDefense * 0.01));
-        int maxExpected = static_cast<int>(playerStats.attack * 1.1 * (1.0 - defenderDefense * 0.01));
+        float multiplier =
+            static_cast<float>(playerStats.attack) /
+            (playerStats.attack + defenderDefense);
+
+        int minExpected =
+            static_cast<int>(
+                playerStats.attack * 0.9f * multiplier
+                );
+
+        int maxExpected =
+            static_cast<int>(
+                playerStats.attack * 1.1f * multiplier
+                );
 
         REQUIRE(dmg >= minExpected);
         REQUIRE(dmg <= maxExpected);

@@ -27,12 +27,14 @@ enum class GameState {
 };
 
 struct StoreRotation {
-    Weapon* weapon;
-    int weaponPrice;
-    Armor* armor;
-    int armorPrice;
-    Accessory* accessory;
-    int accessoryPrice;
+    Weapon* weapon = nullptr;
+    int weaponPrice = 0;
+
+    Armor* armor = nullptr;
+    int armorPrice = 0;
+
+    Accessory* accessory = nullptr;
+    int accessoryPrice = 0;
 };
 
 class GameEngine {

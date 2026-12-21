@@ -53,6 +53,12 @@ int CombatEngine::calculateDamage(const Stats& attackerStats,
     int defendsInRow,
     bool attackerAgro,
     bool defenderAgroFlag) {
+
+    // Full block takes priority over minimum damage.
+    if (defenderDefending && defendsInRow >= 2) {
+        return 0;
+    }
+
     float defenseMultiplier = defenderAgroFlag ? 0.5f : 1.0f;
 
     float effectiveDefense =
@@ -62,13 +68,8 @@ int CombatEngine::calculateDamage(const Stats& attackerStats,
         static_cast<float>(attackerStats.attack) /
         (attackerStats.attack + effectiveDefense);
 
-    if (defenderDefending) {
-        if (defendsInRow == 1) {
-            dmgMultiplier *= 0.5f;
-        }
-        else if (defendsInRow >= 2) {
-            dmgMultiplier = 0.0f; // full block
-        }
+    if (defenderDefending && defendsInRow == 1) {
+        dmgMultiplier *= 0.5f;
     }
 
     int dmgTotal = roll(attackerStats.attack * 0.9, attackerStats.attack * 1.1) * dmgMultiplier;

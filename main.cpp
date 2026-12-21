@@ -15,6 +15,16 @@
 int main()
 {
     try {
+
+        std::cout << "Working directory: "
+            << std::filesystem::current_path()
+            << '\n';
+
+        std::cout << "Database exists: "
+            << std::boolalpha
+            << std::filesystem::exists("data/game.db")
+            << '\n';
+
         std::cout << "START\n";
         // Seeds random number generator
         srand(static_cast<unsigned>(time(nullptr)));
