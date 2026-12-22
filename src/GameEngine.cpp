@@ -32,6 +32,13 @@ GameEngine::GameEngine(DatabaseManager* db)
 
 void GameEngine::loadWorld()
 {
+    if (worldLoaded)
+    {
+        std::cerr
+            << "[WARNING] World already loaded.\n";
+        return;
+    }
+
     enemies = db->loadEnemies();
 
     items = std::move(db->loadItems());
@@ -45,6 +52,8 @@ void GameEngine::loadWorld()
         else if (auto a = dynamic_cast<Armor*>(ptr.get())) armorPool.push_back(a);
         else if (auto ac = dynamic_cast<Accessory*>(ptr.get())) accessoryPool.push_back(ac);
     }
+
+    worldLoaded = true;
 }
 
 void GameEngine::startNewGame()
@@ -123,24 +132,11 @@ void GameEngine::collectRewards(const Enemy& enemy)
 
 bool GameEngine::startBattleStreak(int count)
 {
-    // Validate game state
-    if (state != GameState::Exploring) {
-        std::cerr << "[ERROR] Cannot start streak in current state.\n";
+    if (state != GameState::Exploring || !player1)
         return false;
-    }
 
-    // Validate player existence
-    if (!player1) {
-        std::cerr << "[ERROR] Cannot start streak without player.\n";
+    if (count < 1 || count > 100)
         return false;
-    }
-
-    // Validate streak boundaries
-    if (count < 1 || count > 100) {
-        std::cerr << "[ERROR] Invalid streak count: "
-            << count << "\n";
-        return false;
-    }
 
     selectedStreakCount = count;
     streakRemaining = count;
@@ -149,15 +145,29 @@ bool GameEngine::startBattleStreak(int count)
     pendingXP = 0;
     pendingCounters = 0;
 
-    state = GameState::Combat;
+    if (!startCombat())
+    {
+        streakRemaining = 0;
+        selectedStreakCount = 0;
 
-    startCombat();
+        enterCamp();
+        return false;
+    }
 
     return true;
 }
 
-void GameEngine::startCombat()
+bool GameEngine::startCombat()
 {
+    if (!player1)
+        return false;
+
+    if (forceEncounterFailure)
+    {
+        currentEnemy = nullptr;
+        return false;
+    }
+
     std::vector<Enemy*> eligibleEnemies;
 
     int playerLevel = player1->getLevel();
@@ -168,7 +178,7 @@ void GameEngine::startCombat()
     {
         if (enemy.getMinLevel() <= playerLevel)
         {
-            int weight = 6 - enemy.getRarity();
+            int weight = std::max(0, 6 - enemy.getRarity());
 
             for (int i = 0; i < weight; i++)
             {
@@ -179,9 +189,13 @@ void GameEngine::startCombat()
 
     if (eligibleEnemies.empty())
     {
-        std::cout << "[ERROR] No eligible enemies for level "
-            << playerLevel << "\n";
-        return;
+        currentEnemy = nullptr;
+
+        std::cerr
+            << "[ERROR] No eligible enemies for level "
+            << playerLevel << '\n';
+
+        return false;
     }
 
     currentEnemy =
@@ -190,18 +204,11 @@ void GameEngine::startCombat()
                 static_cast<int>(eligibleEnemies.size()) - 1)
         ];
 
-    std::cout
-        << "[DEBUG] Enemy selected: "
-        << currentEnemy->getName()
-        << " HP="
-        << currentEnemy->current_health
-        << "/"
-        << currentEnemy->max_health
-        << "\n";
+    combatEngine.start(*player1, *currentEnemy);
 
     state = GameState::Combat;
 
-    combatEngine.start(*player1, *currentEnemy);
+    return true;
 }
 
 void GameEngine::attack()
@@ -258,8 +265,23 @@ RolledArchetype& GameEngine::getSelectedRoll()
 
 void GameEngine::updateCombat()
 {
+    // Combat results should only be processed during combat.
+    if (state != GameState::Combat)
+        return;
+
     if (!combatEngine.isCombatOver())
         return;
+
+    // Defensive protection against missing encounter data.
+    if (!currentEnemy)
+    {
+        std::cerr
+            << "[ERROR] Combat completed without an active enemy.\n";
+
+        combatEngine.reset();
+        enterCamp();
+        return;
+    }
 
     switch (combatEngine.getCombatResult())
     {
@@ -279,40 +301,38 @@ void GameEngine::updateCombat()
 
         if (--streakRemaining > 0)
         {
-            startCombat();
+            if (!startCombat())
+            {
+                std::cerr
+                    << "[ERROR] Unable to initialize next encounter.\n";
+
+                // Award rewards earned before the interruption.
+                awardPendingRewards(1);
+
+                // Clear streak tracking.
+                streakRemaining = 0;
+                selectedStreakCount = 0;
+
+                // Clear the completed encounter.
+                currentEnemy = nullptr;
+                combatEngine.reset();
+
+                // Return safely to camp.
+                enterCamp();
+            }
         }
         else
         {
-          
-            player1->addGold(pendingGold * selectedStreakCount);
-            player1->addXP(pendingXP * selectedStreakCount);
+            // Normal streak completion.
+            awardPendingRewards(selectedStreakCount);
 
-            int counterGold =
-                pendingCounters;
-
-            int counterXP =
-                pendingCounters * 2;
-
-            player1->addGold(counterGold);
-            player1->addXP(counterXP);
-
-            pendingGold = 0;
-            pendingXP = 0;
-            pendingCounters = 0;
-
-            if (selectedStreakCount >= 100) {
-
-                std::cout
-                    << "[DEBUG] Victory check fired. BattlesCompleted="
-                    << player1->getBattlesCompleted()
-                    << "\n";
-
+            if (selectedStreakCount >= 100)
+            {
                 state = GameState::VictorySummary;
                 uiState = UIState::VictorySummary;
                 return;
             }
 
-            state = GameState::Exploring;
             enterCamp();
         }
 
@@ -491,4 +511,30 @@ const std::vector<std::string>& GameEngine::getCombatEvents() const
 void GameEngine::clearCombatEvents()
 {
     combatEngine.clearCombatEvents();
+}
+
+void GameEngine::awardPendingRewards(int multiplier)
+{
+    if (!player1)
+        return;
+
+    player1->addGold(pendingGold * multiplier);
+    player1->addXP(pendingXP * multiplier);
+
+    player1->addGold(pendingCounters);
+    player1->addXP(pendingCounters * 2);
+
+    pendingGold = 0;
+    pendingXP = 0;
+    pendingCounters = 0;
+}
+
+void GameEngine::setTestEnemy(const Enemy& enemy)
+{
+    if (state == GameState::Combat)
+        return;
+
+    currentEnemy = nullptr;
+    enemies.clear();
+    enemies.emplace(1, enemy);
 }

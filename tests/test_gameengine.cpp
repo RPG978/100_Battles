@@ -120,3 +120,116 @@ TEST_CASE("GameEngine rejects streaks without a player",
 
     REQUIRE(engine.getState() == GameState::MainMenu);
 }
+
+// ---------------------------------------------------------
+// Initial encounter failure
+// ---------------------------------------------------------
+
+TEST_CASE("GameEngine recovers from initial encounter failure",
+    "[gameengine][recovery]")
+{
+    GameEngineFixture fixture;
+    auto& engine = fixture.engine;
+
+    REQUIRE(engine.getState() == GameState::Exploring);
+
+    int goldBefore = engine.getPlayer().getGold();
+    int xpBefore = engine.getPlayer().getXP();
+
+    engine.setForceEncounterFailure(true);
+
+    REQUIRE_FALSE(engine.startBattleStreak(5));
+
+    REQUIRE(engine.getState() == GameState::Exploring);
+    REQUIRE(engine.getCurrentEnemy() == nullptr);
+
+    REQUIRE(engine.getPlayer().getGold() == goldBefore);
+    REQUIRE(engine.getPlayer().getXP() == xpBefore);
+}
+
+// ---------------------------------------------------------
+// Mid-streak failure
+// ---------------------------------------------------------
+
+TEST_CASE("GameEngine preserves rewards after mid-streak encounter failure",
+    "[gameengine][recovery]")
+{
+    GameEngineFixture fixture;
+    auto& engine = fixture.engine;
+
+    REQUIRE(engine.startBattleStreak(5));
+
+    int goldBefore = engine.getPlayer().getGold();
+    int xpBefore = engine.getPlayer().getXP();
+
+    // TODO:
+    // 1. Simulate victory over the current enemy.
+    // 2. Force the next encounter to fail.
+    // 3. Call engine.updateCombat().
+    // 4. Verify earned rewards were awarded.
+    // 5. Verify the engine returned to Exploring/Camp.
+}
+
+// ---------------------------------------------------------
+// Mid-streak recovery
+// ---------------------------------------------------------
+
+TEST_CASE("GameEngine awards exact rewards after encounter failure",
+    "[gameengine][recovery]")
+{
+    GameEngineFixture fixture;
+    auto& engine = fixture.engine;
+
+    Enemy testEnemy(
+        1,
+        "Test Enemy",
+        Stats{ 1, 0, 0 },
+        "None",
+        "None",
+        "None",
+        1,
+        1,
+        100
+    );
+
+    engine.setTestEnemy(testEnemy);
+
+    REQUIRE(engine.startBattleStreak(5));
+
+    const Enemy* enemy = engine.getCurrentEnemy();
+    REQUIRE(enemy != nullptr);
+
+    // Capture the actual rewards configured for this enemy.
+    const int expectedGold = enemy->rewardGold;
+    const int expectedXP = enemy->rewardXP;
+
+    const int goldBefore = engine.getPlayer().getGold();
+    const int xpBefore = engine.getPlayer().getXP();
+
+    // Force the next encounter to fail.
+    engine.setForceEncounterFailure(true);
+
+    // Defeat the current enemy.
+    engine.attack();
+
+    // Process victory and encounter failure.
+    engine.updateCombat();
+
+    REQUIRE(engine.getState() == GameState::Exploring);
+    REQUIRE(engine.getCurrentEnemy() == nullptr);
+
+    // Only the earned rewards should be awarded.
+    REQUIRE(engine.getPlayer().getGold() ==
+        goldBefore + expectedGold);
+
+    REQUIRE(engine.getPlayer().getXP() ==
+        xpBefore + expectedXP);
+
+    const int goldAfter = engine.getPlayer().getGold();
+    const int xpAfter = engine.getPlayer().getXP();
+
+    engine.updateCombat();
+
+    REQUIRE(engine.getPlayer().getGold() == goldAfter);
+    REQUIRE(engine.getPlayer().getXP() == xpAfter);
+}

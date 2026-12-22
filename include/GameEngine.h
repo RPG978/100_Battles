@@ -39,6 +39,14 @@ struct StoreRotation {
 
 class GameEngine {
 public:
+
+    void setForceEncounterFailure(bool value)
+    {
+        forceEncounterFailure = value;
+    }
+
+    void setTestEnemy(const Enemy& enemy);
+
     GameEngine(DatabaseManager* db);
 
     // UI-driven lifecycle
@@ -48,7 +56,7 @@ public:
 
     void loadWorld();
     void update();        // per-frame tick
-    void startCombat();
+    bool startCombat();
 
     // UI-driven combat actions
     void attack();
@@ -99,6 +107,7 @@ public:
     void clearCombatEvents();
 
 private:
+
     std::optional<RolledArchetype> warriorRoll;
     std::optional<RolledArchetype> rogueRoll;
     std::optional<RolledArchetype> mageRoll;
@@ -143,4 +152,10 @@ private:
     int pendingCounters = 0;
 
     int selectedStreakCount = 0;
+
+    void awardPendingRewards(int multiplier);
+
+    bool worldLoaded = false;
+
+    bool forceEncounterFailure = false;
 };

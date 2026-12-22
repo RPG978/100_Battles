@@ -5,27 +5,48 @@
 #include <sqlite3.h>
 #include <iostream>
 
-DatabaseManager::DatabaseManager(const std::string& dbPath) 
-	: connection(nullptr) 
+bool DatabaseManager::isOpen() const
 {
-    int result = sqlite3_open(dbPath.c_str(), reinterpret_cast<sqlite3**>(&connection));
+    return connection != nullptr;
+}
 
-    if (result != SQLITE_OK) {
-        std::cerr << "Failed to open database: " << sqlite3_errmsg(reinterpret_cast<sqlite3*>(connection)) << "\n";
-        connection = nullptr;
+DatabaseManager::DatabaseManager(const std::string& dbPath)
+{
+    int result = sqlite3_open(dbPath.c_str(), &connection);
+
+    if (result != SQLITE_OK)
+    {
+        std::cerr
+            << "[ERROR] Failed to open database: "
+            << (connection ? sqlite3_errmsg(connection)
+                : "Unknown SQLite error")
+            << '\n';
+
+        if (connection)
+        {
+            sqlite3_close(connection);
+            connection = nullptr;
+        }
     }
 }
 
 DatabaseManager::~DatabaseManager()
 {
-    if (connection != nullptr) {
-        sqlite3_close(reinterpret_cast<sqlite3*>(connection));
+    if (connection)
+    {
+        sqlite3_close(connection);
         connection = nullptr;
     }
 }
 
 std::map<int, Enemy> DatabaseManager::loadEnemies()
 {
+    if (!isOpen())
+    {
+        std::cerr << "[ERROR] Database connection is not open.\n";
+        return {};
+    }
+
     std::map<int, Enemy> enemies;
 
     const char* sql =
@@ -35,10 +56,17 @@ std::map<int, Enemy> DatabaseManager::loadEnemies()
 
     sqlite3_stmt* stmt = nullptr;
 
-    int rc = sqlite3_prepare_v2(reinterpret_cast<sqlite3*>(connection), sql, -1, &stmt, nullptr);
+    int rc = sqlite3_prepare_v2(
+        connection,
+        sql,
+        -1,
+        &stmt,
+        nullptr
+    );
+
     if (rc != SQLITE_OK) {
         std::cerr << "Failed to prepare enemies query: "
-            << sqlite3_errmsg(reinterpret_cast<sqlite3*>(connection)) << "\n";
+            << sqlite3_errmsg(connection);
         return enemies;
     }
 
@@ -69,12 +97,28 @@ std::map<int, Enemy> DatabaseManager::loadEnemies()
             rarity, min_level, max_level));
     }
 
+    if (rc != SQLITE_DONE)
+    {
+        std::cerr
+            << "[ERROR] Query execution failed: "
+            << sqlite3_errmsg(
+                reinterpret_cast<sqlite3*>(connection)
+            )
+            << '\n';
+    }
+
     sqlite3_finalize(stmt);
     return enemies;
 }
 
 std::map<int, std::unique_ptr<Item>> DatabaseManager::loadItems()
 {
+    if (!isOpen())
+    {
+        std::cerr << "[ERROR] Database connection is not open.\n";
+        return {};
+    }
+
     std::map<int, std::unique_ptr<Item>> items;
 
     const char* sql =
@@ -84,10 +128,17 @@ std::map<int, std::unique_ptr<Item>> DatabaseManager::loadItems()
 
     sqlite3_stmt* stmt = nullptr;
 
-    int rc = sqlite3_prepare_v2(reinterpret_cast<sqlite3*>(connection), sql, -1, &stmt, nullptr);
+    int rc = sqlite3_prepare_v2(
+        connection,
+        sql,
+        -1,
+        &stmt,
+        nullptr
+    );
+
     if (rc != SQLITE_OK) {
         std::cerr << "Failed to prepare items query: "
-            << sqlite3_errmsg(reinterpret_cast<sqlite3*>(connection)) << "\n";
+            << sqlite3_errmsg(connection);
         return items;
     }
 
@@ -116,7 +167,27 @@ std::map<int, std::unique_ptr<Item>> DatabaseManager::loadItems()
 
         // Use the factory to create the correct subclass
         auto item = ItemFactory::createItem(type, id, name, stats, element, rarity, min_level, max_level);
-        items.emplace(id, std::move(item));
+        
+        if (item)
+        {
+            items.emplace(id, std::move(item));
+        }
+        else
+        {
+            std::cerr
+                << "[WARNING] Invalid item definition, ID: "
+                << id << '\n';
+        }
+    }
+
+    if (rc != SQLITE_DONE)
+    {
+        std::cerr
+            << "[ERROR] Query execution failed: "
+            << sqlite3_errmsg(
+                reinterpret_cast<sqlite3*>(connection)
+            )
+            << '\n';
     }
 
     sqlite3_finalize(stmt);

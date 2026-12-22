@@ -16,7 +16,14 @@ void DrawCampUI(GameEngine& engine, UIState& uiState)
     ImGui::Text("Healing");
 
     // HP bar
-    float hpFraction = static_cast<float>(player.getCurrentHealth()) / player.getMaxHealth();
+    float hpFraction = 0.0f;
+
+    if (player.getMaxHealth() > 0)
+    {
+        hpFraction =
+            static_cast<float>(player.getCurrentHealth()) /
+            player.getMaxHealth();
+    }
     ImGui::ProgressBar(hpFraction, ImVec2(200, 20),
         (std::to_string(player.getCurrentHealth()) + " / " + std::to_string(player.getMaxHealth())).c_str());
 
@@ -75,53 +82,100 @@ void DrawCampUI(GameEngine& engine, UIState& uiState)
     ImGui::Separator();
 
     // --- Shop Placeholder ---
-    Stats wStats = engine.currentRotation.weapon->getStats();
-    ImGui::Text("Weapon: %s - %dG (HP %d, ATK %d, DEF %d)",
-        engine.currentRotation.weapon->getName().c_str(),
-        engine.currentRotation.weaponPrice,
-        wStats.health,
-        wStats.attack,
-        wStats.defense);
+    // --- Weapon ---
+    if (engine.currentRotation.weapon)
+    {
+        Weapon* weapon = engine.currentRotation.weapon;
+        Stats stats = weapon->getStats();
 
-    if (ImGui::Button("Buy Weapon")) {
-        if (engine.purchase(engine.currentRotation.weapon)) {
-            ImGui::Text("Purchased!");
-        }
-        else {
-            ImGui::Text("Not enough gold!");
+        ImGui::Text(
+            "Weapon: %s - %dG (HP %d, ATK %d, DEF %d)",
+            weapon->getName().c_str(),
+            engine.currentRotation.weaponPrice,
+            stats.health,
+            stats.attack,
+            stats.defense
+        );
+
+        if (ImGui::Button("Buy Weapon"))
+        {
+            if (engine.purchase(weapon))
+            {
+                ImGui::Text("Purchased!");
+            }
+            else
+            {
+                ImGui::Text("Purchase failed!");
+            }
         }
     }
-
-    Stats aStats = engine.currentRotation.armor->getStats();
-    ImGui::Text("Armor: %s - %dG (HP %d, ATK %d, DEF %d)",
-        engine.currentRotation.armor->getName().c_str(),
-        engine.currentRotation.armorPrice,
-        aStats.health,
-        aStats.attack,
-        aStats.defense);
-    if (ImGui::Button("Buy Armor")) {
-        if (engine.purchase(engine.currentRotation.armor)) {
-            ImGui::Text("Purchased!");
-        }
-        else {
-            ImGui::Text("Not enough gold!");
-        }
+    else
+    {
+        ImGui::TextDisabled("No weapon available.");
     }
 
-    Stats acStats = engine.currentRotation.accessory->getStats();
-    ImGui::Text("Accessory: %s - %dG (HP %d, ATK %d, DEF %d)",
-        engine.currentRotation.accessory->getName().c_str(),
-        engine.currentRotation.accessoryPrice,
-        acStats.health,
-        acStats.attack,
-        acStats.defense);
-    if (ImGui::Button("Buy Accessory")) {
-        if (engine.purchase(engine.currentRotation.accessory)) {
-            ImGui::Text("Purchased!");
+    // --- Armor ---
+    if (engine.currentRotation.armor)
+    {
+        Armor* armor = engine.currentRotation.armor;
+        Stats stats = armor->getStats();
+
+        ImGui::Text(
+            "Armor: %s - %dG (HP %d, ATK %d, DEF %d)",
+            armor->getName().c_str(),
+            engine.currentRotation.armorPrice,
+            stats.health,
+            stats.attack,
+            stats.defense
+        );
+
+        if (ImGui::Button("Buy Armor"))
+        {
+            if (engine.purchase(armor))
+            {
+                ImGui::Text("Purchased!");
+            }
+            else
+            {
+                ImGui::Text("Purchase failed!");
+            }
         }
-        else {
-            ImGui::Text("Not enough gold!");
+    }
+    else
+    {
+        ImGui::TextDisabled("No armor available.");
+    }
+
+    // --- Accessory ---
+    if (engine.currentRotation.accessory)
+    {
+        Accessory* accessory = engine.currentRotation.accessory;
+        Stats stats = accessory->getStats();
+
+        ImGui::Text(
+            "Accessory: %s - %dG (HP %d, ATK %d, DEF %d)",
+            accessory->getName().c_str(),
+            engine.currentRotation.accessoryPrice,
+            stats.health,
+            stats.attack,
+            stats.defense
+        );
+
+        if (ImGui::Button("Buy Accessory"))
+        {
+            if (engine.purchase(accessory))
+            {
+                ImGui::Text("Purchased!");
+            }
+            else
+            {
+                ImGui::Text("Purchase failed!");
+            }
         }
+    }
+    else
+    {
+        ImGui::TextDisabled("No accessory available.");
     }
 
     ImGui::Spacing();
