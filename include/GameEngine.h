@@ -1,20 +1,44 @@
 #pragma once
+
+// ============================================================
+// Game Components
+// ============================================================
+
 #include "Enemy.h"
 #include "Player.h"
+
 #include "Weapon.h"
 #include "Armor.h"
 #include "Accessory.h"
+
 #include "DatabaseManager.h"
 #include "CombatEngine.h"
+
 #include "Archetype.h"
 #include "ArchetypeData.h"
 #include "RolledArchetype.h"
+
 #include "ui/UIState.h"
+
+// ============================================================
+// Standard Library
+// ============================================================
+
 #include <map>
-#include <optional>
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
+// Provides controlled access to private members for testing.
+class GameEngineTestAccess;
+
+
+// ============================================================
+// Game State Definitions
+// ============================================================
+
+// Represents the major stages of the gameplay lifecycle.
 enum class GameState {
     MainMenu,
     CharacterSelection,
@@ -26,6 +50,17 @@ enum class GameState {
     VictorySummary
 };
 
+
+// ============================================================
+// Store Data
+// ============================================================
+
+// Represents the equipment currently offered by the store.
+//
+// Item pointers are non-owning references to objects maintained
+// by GameEngine's item collection.
+//
+// Null pointers indicate unavailable equipment.
 struct StoreRotation {
     Weapon* weapon = nullptr;
     int weaponPrice = 0;
@@ -37,49 +72,116 @@ struct StoreRotation {
     int accessoryPrice = 0;
 };
 
+
+// ============================================================
+// GameEngine
+// ============================================================
+
+// Coordinates the application's gameplay lifecycle.
+//
+// Responsibilities include:
+// - Managing major game states
+// - Initializing characters and encounters
+// - Delegating combat resolution to CombatEngine
+// - Managing battle streaks and progression
+// - Coordinating store transactions
+// - Providing gameplay data to the UI
+//
+// GameEngine owns database-loaded items and maintains
+// non-owning references to active enemies and equipment.
 class GameEngine {
 public:
 
-    void setForceEncounterFailure(bool value)
-    {
-        forceEncounterFailure = value;
-    }
-
-    void setTestEnemy(const Enemy& enemy);
+    // --------------------------------------------------------
+    // Construction and Lifecycle
+    // --------------------------------------------------------
 
     GameEngine(DatabaseManager* db);
 
-    // UI-driven lifecycle
+    void loadWorld();
     void startNewGame();
+    void update();
+
     bool isRunning() const { return running; }
     void stop() { running = false; }
 
-    void loadWorld();
-    void update();        // per-frame tick
+
+    // --------------------------------------------------------
+    // Game State Management
+    // --------------------------------------------------------
+
+    GameState getState() const { return state; }
+
+    void enterCamp();
+
+    void setUIState(UIState newState) {
+        uiState = newState;
+    }
+
+
+    // --------------------------------------------------------
+    // Character Selection and Player Access
+    // --------------------------------------------------------
+
+    void chooseArchetype(Archetype type);
+    void setSelectedRoll(Archetype type);
+
+    RolledArchetype& getSelectedRoll();
+
+    Player& getPlayer() { return *player1; }
+    const Player& getPlayer() const { return *player1; }
+
+
+    // --------------------------------------------------------
+    // Combat Lifecycle
+    // --------------------------------------------------------
+
+    // Returns false when an encounter cannot be initialized.
     bool startCombat();
 
-    // UI-driven combat actions
+    // Validates streak boundaries and begins combat.
+    bool startBattleStreak(int count);
+
+    // Processes completed encounters and streak progression.
+    void updateCombat();
+
+    const Enemy* getCurrentEnemy() const {
+        return currentEnemy;
+    }
+
+
+    // --------------------------------------------------------
+    // Combat Actions
+    // --------------------------------------------------------
+
     void attack();
     void defend();
     void useItem(const std::string& item);
     void tryRun();
 
-    // UI accessors
-    const CombatState& getPlayerState() const { return combatEngine.getPlayerState(); }
-    const CombatState& getEnemyState() const { return combatEngine.getEnemyState(); }
-    Player& getPlayer() { return *player1; }
-    const Player& getPlayer() const { return *player1; }
 
-    GameState getState() const { return state; }
-    void enterCamp();
+    // --------------------------------------------------------
+    // Combat State and Event Access
+    // --------------------------------------------------------
 
-    void chooseArchetype(Archetype type);
+    const CombatState& getPlayerState() const {
+        return combatEngine.getPlayerState();
+    }
 
-    void setSelectedRoll(Archetype type);
-    RolledArchetype& getSelectedRoll();
+    const CombatState& getEnemyState() const {
+        return combatEngine.getEnemyState();
+    }
 
-    bool startBattleStreak(int count);
-    void updateCombat();
+    const std::vector<std::string>& getCombatEvents() const;
+    void clearCombatEvents();
+
+
+    // --------------------------------------------------------
+    // Rewards and Progression
+    // --------------------------------------------------------
+
+    // Accumulates rewards until a streak is resolved.
+    void collectRewards(const Enemy& enemy);
 
     void setLastDeathPenalty(int gold, int xp) {
         lastLostGold = gold;
@@ -89,73 +191,138 @@ public:
     int getLastLostGold() const { return lastLostGold; }
     int getLastLostXP() const { return lastLostXP; }
 
-    void setUIState(UIState newState) { uiState = newState; }
-    void insertCustomItem(int attack, int defense, int rarity, bool fire, bool ice);
+
+    // --------------------------------------------------------
+    // Store and Economy
+    // --------------------------------------------------------
 
     StoreRotation generateStoreRotation(int playerLevel);
+
+    // Validates the selected item and its authoritative price.
     bool purchase(Item* item);
+
+    // Current store inventory; pointers are non-owning.
     StoreRotation currentRotation;
 
-    void collectRewards(const Enemy& enemy);
 
-    const Enemy* getCurrentEnemy() const
-    {
-        return currentEnemy;
-    }
+    // --------------------------------------------------------
+    // Future / Experimental Features
+    // --------------------------------------------------------
 
-    const std::vector<std::string>& getCombatEvents() const;
-    void clearCombatEvents();
+    void insertCustomItem(
+        int attack,
+        int defense,
+        int rarity,
+        bool fire,
+        bool ice
+    );
+
 
 private:
 
-    std::optional<RolledArchetype> warriorRoll;
-    std::optional<RolledArchetype> rogueRoll;
-    std::optional<RolledArchetype> mageRoll;
+    // --------------------------------------------------------
+    // Testing Access
+    // --------------------------------------------------------
 
-    std::vector<Weapon*> weaponPool;
-    std::vector<Armor*> armorPool;
-    std::vector<Accessory*> accessoryPool;
+    // Allows the dedicated test helper to configure
+    // controlled failure scenarios without exposing
+    // internal state through the public interface.
+    friend class GameEngineTestAccess;
 
+
+    // --------------------------------------------------------
+    // Core Dependencies and Subsystems
+    // --------------------------------------------------------
+
+    // Non-owning pointer. DatabaseManager must outlive GameEngine.
+    DatabaseManager* db;
+
+    CombatEngine combatEngine;
+
+
+    // --------------------------------------------------------
+    // Player and Character Generation
+    // --------------------------------------------------------
+
+    // The active player is created after character selection.
     std::optional<Player> player1;
 
     Player player2;
     Player player3;
 
-    DatabaseManager* db;
-    CombatEngine combatEngine;
-
     ArchetypeData warriorData;
     ArchetypeData rogueData;
     ArchetypeData mageData;
 
+    // Generated character options displayed during selection.
+    std::optional<RolledArchetype> warriorRoll;
+    std::optional<RolledArchetype> rogueRoll;
+    std::optional<RolledArchetype> mageRoll;
+
     std::optional<RolledArchetype> selectedRoll;
 
+
+    // --------------------------------------------------------
+    // World Data and Item Ownership
+    // --------------------------------------------------------
+
     std::map<int, Enemy> enemies;
+
+    // Owns all database-loaded polymorphic item instances.
     std::map<int, std::unique_ptr<Item>> items;
+
+    // Non-owning references into the item collection.
+    std::vector<Weapon*> weaponPool;
+    std::vector<Armor*> armorPool;
+    std::vector<Accessory*> accessoryPool;
+
     std::map<int, Weapon> weapons;
     std::map<int, Armor> armors;
     std::map<int, Accessory> accessories;
 
+    // Points to an enemy owned by the enemies map.
     Enemy* currentEnemy = nullptr;
-    GameState state = GameState::MainMenu;
 
-    bool running = true;
-    int streakRemaining = 0;
-
-    int lastLostGold = 0;
-    int lastLostXP = 0;
-    UIState uiState = UIState::MainMenu;
-
-    int pendingGold = 0;
-    int pendingXP = 0;
-
-    int pendingCounters = 0;
-
-    int selectedStreakCount = 0;
-
-    void awardPendingRewards(int multiplier);
-
+    // Prevents accidental reloading of owned world objects.
     bool worldLoaded = false;
 
+
+    // --------------------------------------------------------
+    // Application State
+    // --------------------------------------------------------
+
+    GameState state = GameState::MainMenu;
+    UIState uiState = UIState::MainMenu;
+
+    bool running = true;
+
+
+    // --------------------------------------------------------
+    // Battle Streak and Reward Tracking
+    // --------------------------------------------------------
+
+    int streakRemaining = 0;
+    int selectedStreakCount = 0;
+
+    // Rewards remain pending until streak completion
+    // or recovery from an internal encounter failure.
+    int pendingGold = 0;
+    int pendingXP = 0;
+    int pendingCounters = 0;
+
+    // Rewards lost during the most recent player defeat.
+    int lastLostGold = 0;
+    int lastLostXP = 0;
+
+    // Commits accumulated rewards using the supplied multiplier.
+    void awardPendingRewards(int multiplier);
+
+
+    // --------------------------------------------------------
+    // Encounter Failure Testing
+    // --------------------------------------------------------
+
+    // Controlled through GameEngineTestAccess.
+    // Used to verify recovery when encounter creation fails.
     bool forceEncounterFailure = false;
 };

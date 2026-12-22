@@ -3,6 +3,7 @@
 #include "GameEngine.h"
 #include "DatabaseManager.h"
 #include "Archetype.h"
+#include "GameEngineTestAccess.h"
 
 #include <filesystem>
 
@@ -136,7 +137,10 @@ TEST_CASE("GameEngine recovers from initial encounter failure",
     int goldBefore = engine.getPlayer().getGold();
     int xpBefore = engine.getPlayer().getXP();
 
-    engine.setForceEncounterFailure(true);
+    GameEngineTestAccess::setForceEncounterFailure(
+        engine,
+        true
+    );
 
     REQUIRE_FALSE(engine.startBattleStreak(5));
 
@@ -192,7 +196,11 @@ TEST_CASE("GameEngine awards exact rewards after encounter failure",
         100
     );
 
-    engine.setTestEnemy(testEnemy);
+    GameEngineTestAccess::setTestEnemy(
+        engine,
+        testEnemy
+    );
+
 
     REQUIRE(engine.startBattleStreak(5));
 
@@ -207,7 +215,10 @@ TEST_CASE("GameEngine awards exact rewards after encounter failure",
     const int xpBefore = engine.getPlayer().getXP();
 
     // Force the next encounter to fail.
-    engine.setForceEncounterFailure(true);
+    GameEngineTestAccess::setForceEncounterFailure(
+        engine,
+        true
+    );
 
     // Defeat the current enemy.
     engine.attack();

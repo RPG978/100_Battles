@@ -16,7 +16,6 @@ enum class CombatResult
 
 class CombatEngine {
 public:
-    CombatResult combatResult = CombatResult::InProgress;
     CombatResult getCombatResult() const;
 
     // Initialize combat state
@@ -54,11 +53,19 @@ public:
         return before - p.getCurrentHealth();
     }
 
-    int testCalculateEnemyDamage(Player& p, Enemy& e, bool playerDefending, int defendsInRow) {
-        playerDefending = playerDefending;
+    int testCalculateEnemyDamage(
+        Player& p,
+        Enemy& e,
+        bool defending,
+        int defendsInRow)
+    {
+        this->playerDefending = defending;
         playerState.defendsInRow = defendsInRow;
+
         int before = p.getCurrentHealth();
+
         enemyAttack(p, e);
+
         return before - p.getCurrentHealth();
     }
 
@@ -126,6 +133,9 @@ public:
 #endif
 
 private:
+
+    CombatResult combatResult = CombatResult::InProgress;
+
     // Internal enemy turn
     void enemyTurn(Player& p, Enemy& e);
 
