@@ -75,7 +75,10 @@ void GameEngine::startNewGame()
 {
     // Reset active combat and player state.
     currentEnemy = nullptr;
+
     combatEngine.reset();
+    combatEngine.clearCombatEvents();
+
     player1 = std::nullopt;
 
     // Generate the character options displayed by the UI.
@@ -191,6 +194,8 @@ bool GameEngine::startBattleStreak(int count)
 
     if (count < 1 || count > 100)
         return false;
+
+    combatEngine.clearCombatEvents();
 
     selectedStreakCount = count;
     streakRemaining = count;

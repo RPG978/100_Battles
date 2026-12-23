@@ -319,3 +319,299 @@ TEST_CASE("Damage stays within expected range") {
 
     clearForcedRoll();
 }
+
+TEST_CASE("Enemy defense expires after one incoming attack",
+    "[combat][defense]")
+{
+    Player p("Hero", Stats{ 100, 20, 10 });
+
+    Enemy e(
+        1, "Training Dummy",
+        Stats{ 500, 0, 10 },
+        "None", "None", "None",
+        1, 1, 100
+    );
+
+    CombatEngine engine;
+    engine.start(p, e);
+
+    engine.setSuppressEnemyTurnForTest(true);
+
+    REQUIRE_FALSE(engine.isEnemyDefendingForTest());
+    // Establish the enemy's defensive stance.
+    engine.testEnemyDefend(p, e);
+
+    REQUIRE(engine.isEnemyDefendingForTest());
+
+    // Player attacks the defending enemy.
+    engine.playerAttack(p, e);
+
+    // Defensive stance should now be consumed.
+    REQUIRE_FALSE(engine.isEnemyDefendingForTest());
+}
+
+TEST_CASE("Player defense expires after one incoming attack",
+    "[combat][defense]")
+{
+    Player p("Hero", Stats{ 500, 20, 10 });
+
+    Enemy e(
+        1, "Training Dummy",
+        Stats{ 500, 20, 10 },
+        "None", "None", "None",
+        1, 1, 100
+    );
+
+    CombatEngine engine;
+    engine.start(p, e);
+
+    // Establish player defense through the normal action.
+    engine.playerDefend(p, e);
+
+    // Player defense may already have been consumed if the
+    // AI chose to attack during playerDefend().
+    //
+    // We should therefore verify the final state after
+    // a controlled incoming attack.
+
+    engine.testEnemyAttack(p, e);
+
+    REQUIRE_FALSE(engine.isPlayerDefendingForTest());
+}
+
+TEST_CASE("Tranquil skipped attack preserves defense",
+    "[combat][defense][tranquil]")
+{
+    Player p("Hero", Stats{ 100, 20, 10 });
+
+    Enemy e(
+        1, "Training Dummy",
+        Stats{ 500, 0, 10 },
+        "None", "None", "None",
+        1, 1, 100
+    );
+
+    CombatEngine engine;
+    engine.start(p, e);
+
+    engine.testEnemyDefend(p, e);
+
+    REQUIRE(engine.isEnemyDefendingForTest());
+
+    // Force the player's next action to be skipped.
+    engine.getMutablePlayerState().isNextAttackTranquil = true;
+
+    engine.playerAttack(p, e);
+
+    // No attack reached damage calculation, so the enemy's
+    // defensive stance should remain available.
+    REQUIRE(engine.isEnemyDefendingForTest());
+}
+
+TEST_CASE("Tranquil skips player attack and resets momentum",
+    "[combat][tranquil]")
+{
+    Player p("Hero", Stats{ 500, 20, 10 });
+    Enemy e(1, "Dummy", Stats{ 500, 0, 10 },
+        "None", "None", "None", 1, 1, 100);
+
+    CombatEngine engine;
+    engine.start(p, e);
+
+    auto& state = engine.getMutablePlayerState();
+
+    state.isTranquil = true;
+    state.isNextAttackTranquil = true;
+    state.attacksInRow = 2;
+    state.defendsInRow = 3;
+
+    int enemyHPBefore = e.getCurrentHealth();
+
+    engine.playerAttack(p, e);
+
+    REQUIRE(e.getCurrentHealth() == enemyHPBefore);
+    REQUIRE_FALSE(state.isTranquil);
+    REQUIRE_FALSE(state.isNextAttackTranquil);
+    REQUIRE(state.attacksInRow == 0);
+    REQUIRE(state.defendsInRow == 0);
+}
+
+TEST_CASE("Tranquil skips player defend and resets momentum",
+    "[combat][tranquil]")
+{
+    Player p("Hero", Stats{ 500, 20, 10 });
+    Enemy e(1, "Dummy", Stats{ 500, 0, 10 },
+        "None", "None", "None", 1, 1, 100);
+
+    CombatEngine engine;
+    engine.start(p, e);
+
+    auto& state = engine.getMutablePlayerState();
+
+    state.isTranquil = true;
+    state.isNextAttackTranquil = true;
+    state.attacksInRow = 2;
+    state.defendsInRow = 3;
+
+    engine.playerDefend(p, e);
+
+    REQUIRE_FALSE(state.isTranquil);
+    REQUIRE_FALSE(state.isNextAttackTranquil);
+    REQUIRE(state.attacksInRow == 0);
+    REQUIRE(state.defendsInRow == 0);
+    REQUIRE_FALSE(engine.isPlayerDefendingForTest());
+}
+
+TEST_CASE("Tranquil skips enemy attack and resets momentum",
+    "[combat][tranquil]")
+{
+    Player p("Hero", Stats{ 500, 20, 10 });
+    Enemy e(1, "Dummy", Stats{ 500, 20, 10 },
+        "None", "None", "None", 1, 1, 100);
+
+    CombatEngine engine;
+    engine.start(p, e);
+
+    auto& state = engine.getMutableEnemyState();
+
+    state.isTranquil = true;
+    state.isNextAttackTranquil = true;
+    state.attacksInRow = 2;
+    state.defendsInRow = 3;
+
+    int playerHPBefore = p.getCurrentHealth();
+
+    engine.testEnemyAttack(p, e);
+
+    REQUIRE(p.getCurrentHealth() == playerHPBefore);
+    REQUIRE_FALSE(state.isTranquil);
+    REQUIRE_FALSE(state.isNextAttackTranquil);
+    REQUIRE(state.attacksInRow == 0);
+    REQUIRE(state.defendsInRow == 0);
+}
+
+TEST_CASE("Tranquil skips enemy defend and resets momentum",
+    "[combat][tranquil]")
+{
+    Player p("Hero", Stats{ 500, 20, 10 });
+    Enemy e(1, "Dummy", Stats{ 500, 20, 10 },
+        "None", "None", "None", 1, 1, 100);
+
+    CombatEngine engine;
+    engine.start(p, e);
+
+    auto& state = engine.getMutableEnemyState();
+
+    state.isTranquil = true;
+    state.isNextAttackTranquil = true;
+    state.attacksInRow = 2;
+    state.defendsInRow = 3;
+
+    engine.testEnemyDefend(p, e);
+
+    REQUIRE_FALSE(state.isTranquil);
+    REQUIRE_FALSE(state.isNextAttackTranquil);
+    REQUIRE(state.attacksInRow == 0);
+    REQUIRE(state.defendsInRow == 0);
+    REQUIRE_FALSE(engine.isEnemyDefendingForTest());
+}
+
+TEST_CASE("Lethal damage prevents counterattack",
+    "[combat][death][counter]")
+{
+    Player p("Hero", Stats{ 100, 20, 10 });
+
+    Enemy e(
+        1, "Executioner",
+        Stats{ 500, 200, 10 },
+        "None", "None", "None",
+        1, 1, 100
+    );
+
+    CombatEngine engine;
+    engine.start(p, e);
+
+    // Ensure the next enemy attack is lethal.
+    p.setCurrentHealth(1);
+
+    // Establish defense without invoking EnemyAI.
+    engine.setPlayerDefendingForTest(true);
+
+    const int enemyHPBefore = e.getCurrentHealth();
+
+    // Execute a controlled enemy attack.
+    engine.testEnemyAttack(p, e);
+
+    REQUIRE(engine.isCombatOver());
+    REQUIRE(engine.getCombatResult() == CombatResult::Death);
+
+    // Lethal damage must prevent counterattacking.
+    REQUIRE(e.getCurrentHealth() == enemyHPBefore);
+    REQUIRE(engine.getSuccessfulCounters() == 0);
+}
+
+TEST_CASE("Combat reset clears transient state",
+    "[combat][reset]")
+{
+    Player p("Hero", Stats{ 100, 20, 10 });
+    Enemy e(
+        1, "Dummy", Stats{ 100, 10, 5 },
+        "None", "None", "None", 1, 1, 100
+    );
+
+    CombatEngine engine;
+    engine.start(p, e);
+
+    engine.setPlayerDefendingForTest(true);
+    engine.getMutablePlayerState().attacksInRow = 2;
+    engine.getMutableEnemyState().defendsInRow = 2;
+
+    engine.reset();
+
+    REQUIRE_FALSE(engine.isCombatOver());
+    REQUIRE_FALSE(engine.playerDied());
+    REQUIRE_FALSE(engine.enemyDied());
+
+    REQUIRE(engine.getCombatResult() == CombatResult::InProgress);
+
+    REQUIRE_FALSE(engine.isPlayerDefendingForTest());
+
+    REQUIRE(engine.getPlayerState().attacksInRow == 0);
+    REQUIRE(engine.getEnemyState().defendsInRow == 0);
+
+    REQUIRE(engine.getSuccessfulCounters() == 0);
+}
+
+TEST_CASE("Combat log persists across encounters",
+    "[combat][logging]")
+{
+    Player p("Hero", Stats{ 100, 20, 10 });
+    Enemy e(
+        1, "Dummy", Stats{ 100, 10, 5 },
+        "None", "None", "None", 1, 1, 100
+    );
+
+    CombatEngine engine;
+    engine.start(p, e);
+
+    engine.addCombatEvent("First encounter");
+
+    engine.start(p, e);
+
+    REQUIRE(engine.getCombatEvents().size() == 1);
+    REQUIRE(engine.getCombatEvents()[0] == "First encounter");
+}
+
+TEST_CASE("Combat log clears when requested",
+    "[combat][logging]")
+{
+    CombatEngine engine;
+
+    engine.addCombatEvent("Test event");
+
+    REQUIRE_FALSE(engine.getCombatEvents().empty());
+
+    engine.clearCombatEvents();
+
+    REQUIRE(engine.getCombatEvents().empty());
+}

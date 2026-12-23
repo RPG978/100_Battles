@@ -244,3 +244,44 @@ TEST_CASE("GameEngine awards exact rewards after encounter failure",
     REQUIRE(engine.getPlayer().getGold() == goldAfter);
     REQUIRE(engine.getPlayer().getXP() == xpAfter);
 }
+
+TEST_CASE("Starting a new game clears combat events",
+    "[gameengine][logging]")
+{
+    GameEngineFixture fixture;
+    auto& engine = fixture.engine;
+
+    REQUIRE(engine.startBattleStreak(1));
+
+    engine.attack();
+
+    REQUIRE_FALSE(engine.getCombatEvents().empty());
+
+    engine.startNewGame();
+
+    REQUIRE(engine.getCombatEvents().empty());
+    REQUIRE(engine.getState() == GameState::CharacterSelection);
+}
+
+TEST_CASE("Starting a new streak clears previous combat events",
+    "[gameengine][logging]")
+{
+    GameEngineFixture fixture;
+    auto& engine = fixture.engine;
+
+    REQUIRE(engine.startBattleStreak(1));
+
+    engine.attack();
+
+    REQUIRE_FALSE(engine.getCombatEvents().empty());
+
+    // Return to Exploring so another streak can begin.
+    // This uses the existing camp transition.
+    engine.enterCamp();
+
+    REQUIRE(engine.getState() == GameState::Exploring);
+
+    REQUIRE(engine.startBattleStreak(1));
+
+    REQUIRE(engine.getCombatEvents().empty());
+}
