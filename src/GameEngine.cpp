@@ -238,7 +238,8 @@ bool GameEngine::startCombat()
     // Lower rarity values produce more entries in the pool.
     for (auto& [id, enemy] : enemies)
     {
-        if (enemy.getMinLevel() <= playerLevel)
+        if (enemy.getMinLevel() <= playerLevel &&
+            playerLevel <= enemy.getMaxLevel())
         {
             int weight = std::max(0, 6 - enemy.getRarity());
 

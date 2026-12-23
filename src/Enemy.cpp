@@ -1,7 +1,20 @@
 #include "Enemy.h"
 #include "Random.h"
 
-Enemy::Enemy(int id,
+#include <algorithm>
+
+
+// ============================================================
+// Construction
+// ============================================================
+
+// Creates an enemy with rarity-based rewards.
+//
+// The supplied statistics represent a base template.
+// Random variance is applied once during construction,
+// producing the enemy's runtime statistics.
+Enemy::Enemy(
+    int id,
     const std::string& name,
     Stats stats,
     const std::string& attack_element,
@@ -10,37 +23,68 @@ Enemy::Enemy(int id,
     int rarity,
     int min_level,
     int max_level)
-    :
+    : rewardGold(std::clamp(rarity, 1, 5)* roll(5, 15)),
+    rewardXP(std::clamp(rarity, 1, 5)* roll(10, 25)),
+    stats(stats),
     id(id),
     name(name),
-    stats(stats),
-    attack_element(attack_element.empty() ? "None" : attack_element),
-    defense_element(defense_element.empty() ? "None" : defense_element),
-    counter_element(counter_element.empty() ? "None" : counter_element),
-    rarity(rarity),
+    attack_element(
+        attack_element.empty() ? "None" : attack_element),
+    defense_element(
+        defense_element.empty() ? "None" : defense_element),
+    counter_element(
+        counter_element.empty() ? "None" : counter_element),
+    rarity(std::clamp(rarity, 1, 5)),
     min_level(min_level),
-    max_level(max_level),
-    rewardGold(rarity* roll(5, 15)),
-    rewardXP(rarity* roll(10, 25)),
-    rewardLoot(nullptr)
+    max_level(max_level)
 {
-    // Apply runtime variance
-    stats.health += roll(-20, 20);
-    stats.attack += roll(-2, 2);
-    stats.defense += roll(-2, 2);
+    // --------------------------------------------------------
+    // Runtime Stat Variance
+    // --------------------------------------------------------
 
-    // Clamp
-    if (stats.health < 1) stats.health = 1;
-    if (stats.attack < 0) stats.attack = 0;
-    if (stats.defense < 0) stats.defense = 0;
+    // Introduce variation between enemies generated
+    // from the same database template.
+    this->stats.health += roll(-20, 20);
+    this->stats.attack += roll(-2, 2);
+    this->stats.defense += roll(-2, 2);
 
-    // initialize HP
-    max_health = stats.health;
-    current_health = stats.health;
+    // --------------------------------------------------------
+    // Stat Validation
+    // --------------------------------------------------------
+
+    // Enemies require at least one maximum HP.
+    // Attack and defense cannot be negative.
+    if (this->stats.health < 1)
+        this->stats.health = 1;
+
+    if (this->stats.attack < 0)
+        this->stats.attack = 0;
+
+    if (this->stats.defense < 0)
+        this->stats.defense = 0;
+
+    // --------------------------------------------------------
+    // Health Initialization
+    // --------------------------------------------------------
+
+    max_health = this->stats.health;
+    current_health = this->stats.health;
 }
 
 
-Enemy::Enemy(int id,
+// ============================================================
+// Construction with Explicit Rewards
+// ============================================================
+
+// Creates an enemy with explicitly supplied rewards.
+//
+// Gold and XP rewards are validated independently
+// of the enemy's rarity.
+//
+// Runtime stat variance is applied in the same manner
+// as the rarity-based constructor.
+Enemy::Enemy(
+    int id,
     const std::string& name,
     Stats stats,
     const std::string& attack_element,
@@ -50,31 +94,47 @@ Enemy::Enemy(int id,
     int min_level,
     int max_level,
     int rewardGold,
-    int rewardXP,
-    Weapon* rewardLoot)
-    :
+    int rewardXP)
+    : rewardGold(std::max(0, rewardGold)),
+    rewardXP(std::max(0, rewardXP)),
+    stats(stats),
     id(id),
     name(name),
-    stats(stats),
-    attack_element(attack_element.empty() ? "None" : attack_element),
-    defense_element(defense_element.empty() ? "None" : defense_element),
-    counter_element(counter_element.empty() ? "None" : counter_element),
-    rarity(rarity),
+    attack_element(
+        attack_element.empty() ? "None" : attack_element),
+    defense_element(
+        defense_element.empty() ? "None" : defense_element),
+    counter_element(
+        counter_element.empty() ? "None" : counter_element),
+    rarity(std::clamp(rarity, 1, 5)),
     min_level(min_level),
-    max_level(max_level),
-    rewardGold(rewardGold),
-    rewardXP(rewardXP), 
-    rewardLoot(rewardLoot)
+    max_level(max_level)
 {
-    stats.health += roll(-20, 20);
-    stats.attack += roll(-2, 2);
-    stats.defense += roll(-2, 2);
+    // --------------------------------------------------------
+    // Runtime Stat Variance
+    // --------------------------------------------------------
 
-    if (stats.health < 1) stats.health = 1;
-    if (stats.attack < 0) stats.attack = 0;
-    if (stats.defense < 0) stats.defense = 0;
+    this->stats.health += roll(-20, 20);
+    this->stats.attack += roll(-2, 2);
+    this->stats.defense += roll(-2, 2);
 
-    max_health = stats.health;
-    current_health = stats.health;
+    // --------------------------------------------------------
+    // Stat Validation
+    // --------------------------------------------------------
+
+    if (this->stats.health < 1)
+        this->stats.health = 1;
+
+    if (this->stats.attack < 0)
+        this->stats.attack = 0;
+
+    if (this->stats.defense < 0)
+        this->stats.defense = 0;
+
+    // --------------------------------------------------------
+    // Health Initialization
+    // --------------------------------------------------------
+
+    max_health = this->stats.health;
+    current_health = this->stats.health;
 }
-

@@ -192,6 +192,8 @@ public:
         return unspent_points;
     }
 
+    static constexpr int MAX_LEVEL = 999;
+
 
     // --------------------------------------------------------
     // Battle Progression

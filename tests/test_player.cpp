@@ -89,3 +89,34 @@ TEST_CASE("Unequipping clears elemental attributes",
     REQUIRE(player.getDefenseElement() == "None");
     REQUIRE(player.getCounterElement() == "None");
 }
+
+TEST_CASE("Player cannot exceed maximum level",
+    "[player][progression]")
+{
+    Player player("Hero", Stats{ 100, 20, 10 });
+
+    // Award enough XP to reach the maximum supported level.
+    player.addXP(50'000'000);
+
+    REQUIRE(player.getLevel() == Player::MAX_LEVEL);
+    REQUIRE(player.getXP() == 0);
+
+    // Additional XP must be discarded.
+    player.addXP(100'000);
+
+    REQUIRE(player.getLevel() == Player::MAX_LEVEL);
+    REQUIRE(player.getXP() == 0);
+}
+
+TEST_CASE("Direct level-up respects maximum level",
+    "[player][progression]")
+{
+    Player player("Hero", Stats{ 100, 20, 10 });
+
+    for (int i = 0; i < 1500; ++i)
+    {
+        player.levelUp();
+    }
+
+    REQUIRE(player.getLevel() == Player::MAX_LEVEL);
+}

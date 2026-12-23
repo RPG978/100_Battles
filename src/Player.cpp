@@ -1,5 +1,7 @@
 #include "Player.h"
-
+#include <cstdint>
+#include <algorithm>
+#include <limits>
 
 // ============================================================
 // Construction
@@ -173,17 +175,33 @@ void Player::recalculateHealth()
 
 void Player::addXP(int amount)
 {
-    // Reject invalid XP additions.
-    if (amount <= 0)
+    if (amount <= 0 || level >= MAX_LEVEL)
         return;
 
-    xp += amount;
+    // Use a wider type to avoid overflow during accumulation.
+    std::int64_t totalXP =
+        static_cast<std::int64_t>(xp) + amount;
 
-    // Multiple level-ups can occur from a single XP reward.
-    while (xp >= level * 100)
+    while (level < MAX_LEVEL)
     {
-        xp -= level * 100;
+        const std::int64_t requiredXP =
+            static_cast<std::int64_t>(level) * 100;
+
+        if (totalXP < requiredXP)
+            break;
+
+        totalXP -= requiredXP;
         levelUp();
+    }
+
+    // Discard excess XP at the level cap.
+    if (level >= MAX_LEVEL)
+    {
+        xp = 0;
+    }
+    else
+    {
+        xp = static_cast<int>(totalXP);
     }
 }
 
@@ -200,6 +218,9 @@ void Player::deductXP(int amount)
 
 void Player::levelUp()
 {
+    if (level >= MAX_LEVEL)
+        return;
+
     level++;
     unspent_points += 3;
 
