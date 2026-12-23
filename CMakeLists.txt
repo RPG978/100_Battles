@@ -82,6 +82,7 @@ add_executable(tests
     tests/test_ai.cpp
     src/Random.cpp
     tests/test_gameengine.cpp
+    tests/test_player.cpp
 )
 
 target_include_directories(tests PRIVATE include)
