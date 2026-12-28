@@ -1,4 +1,5 @@
 #include "ItemFactory.h"
+#include <stdexcept>
 
 std::unique_ptr<Item> ItemFactory::createItem(
     const std::string& type,

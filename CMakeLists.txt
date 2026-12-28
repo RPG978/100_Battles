@@ -84,6 +84,8 @@ add_executable(tests
     tests/test_gameengine.cpp
     tests/test_player.cpp
     tests/test_enemy.cpp
+    tests/test_itemfactory.cpp
+    tests/test_database.cpp
 )
 
 target_include_directories(tests PRIVATE include)

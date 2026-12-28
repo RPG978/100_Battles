@@ -552,7 +552,7 @@ StoreRotation GameEngine::generateStoreRotation(int playerLevel)
     auto priceFor = [&](Item* item)
         {
             int basePrice = 20;
-            int rarity = std::clamp(item->rarity, 0, 5);
+            int rarity = std::clamp(item->rarity, 1, 20);
 
             int price = basePrice * (rarity + 1);
             price += roll(-price / 10, price / 10);

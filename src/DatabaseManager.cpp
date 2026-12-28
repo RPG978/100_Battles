@@ -2,8 +2,48 @@
 #include "Enemy.h"
 #include "Item.h"
 #include "ItemFactory.h"
+
 #include <sqlite3.h>
+
 #include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+namespace
+{
+    void validateRecord(
+        int id,
+        const std::string& name,
+        int minLevel,
+        int maxLevel,
+        const std::string& recordType)
+    {
+        if (id <= 0)
+        {
+            throw std::runtime_error(
+                "Invalid " + recordType +
+                " ID: " + std::to_string(id)
+            );
+        }
+
+        if (name.empty())
+        {
+            throw std::runtime_error(
+                "Empty name for " + recordType +
+                " ID: " + std::to_string(id)
+            );
+        }
+
+        if (minLevel < 1 || maxLevel < minLevel)
+        {
+            throw std::runtime_error(
+                "Invalid level range for " + recordType +
+                " ID: " + std::to_string(id)
+            );
+        }
+    }
+}
 
 bool DatabaseManager::isOpen() const
 {
@@ -43,71 +83,166 @@ std::map<int, Enemy> DatabaseManager::loadEnemies()
 {
     if (!isOpen())
     {
-        std::cerr << "[ERROR] Database connection is not open.\n";
-        return {};
+        throw std::runtime_error(
+            "Cannot load enemies: database connection is not open.");
     }
 
     std::map<int, Enemy> enemies;
 
     const char* sql =
-        "SELECT id,name,base_health,base_attack,base_defense,attack_element,"
-        "defense_element, counter_element, rarity, min_level, max_level "
+        "SELECT id, name, base_health, base_attack, base_defense, "
+        "attack_element, defense_element, counter_element, "
+        "rarity, min_level, max_level "
         "FROM enemies;";
 
-    sqlite3_stmt* stmt = nullptr;
+    // --------------------------------------------------------
+    // Prepare SQL Statement
+    // --------------------------------------------------------
+
+    sqlite3_stmt* rawStmt = nullptr;
 
     int rc = sqlite3_prepare_v2(
         connection,
         sql,
         -1,
-        &stmt,
+        &rawStmt,
         nullptr
     );
 
-    if (rc != SQLITE_OK) {
-        std::cerr << "Failed to prepare enemies query: "
-            << sqlite3_errmsg(connection);
-        return enemies;
+    using StatementPtr =
+        std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
+
+    StatementPtr stmt(rawStmt, sqlite3_finalize);
+
+    if (rc != SQLITE_OK)
+    {
+        throw std::runtime_error(
+            "Failed to prepare enemies query: " +
+            std::string(sqlite3_errmsg(connection))
+        );
     }
 
-    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
-        int id = sqlite3_column_int(stmt, 0);
-        std::string name = sqlite3_column_type(stmt, 1) == SQLITE_NULL ? "" :
-            reinterpret_cast<const char*>(sqlite3_column_text(stmt, 1));
-        int base_health = sqlite3_column_int(stmt, 2);
-        int base_attack = sqlite3_column_int(stmt, 3);
-        int base_defense = sqlite3_column_int(stmt, 4);
-        std::string attack_element = sqlite3_column_type(stmt, 5) == SQLITE_NULL ? "" :
-            reinterpret_cast<const char*>(sqlite3_column_text(stmt, 5));
-        std::string defense_element = sqlite3_column_type(stmt, 6) == SQLITE_NULL ? "" :
-            reinterpret_cast<const char*>(sqlite3_column_text(stmt, 6));
-        std::string counter_element = sqlite3_column_type(stmt, 7) == SQLITE_NULL ? "" :
-            reinterpret_cast<const char*>(sqlite3_column_text(stmt, 7));
-        int rarity = sqlite3_column_int(stmt, 8);
-        int min_level = sqlite3_column_int(stmt, 9);
-        int max_level = sqlite3_column_int(stmt, 10);
+    // --------------------------------------------------------
+    // Load Enemy Records
+    // --------------------------------------------------------
 
-        Stats stats;
+    while ((rc = sqlite3_step(stmt.get())) == SQLITE_ROW)
+    {
+        const int id =
+            sqlite3_column_int(stmt.get(), 0);
+
+        const std::string name =
+            sqlite3_column_type(stmt.get(), 1) == SQLITE_NULL
+            ? ""
+            : reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt.get(), 1));
+
+        const int base_health =
+            sqlite3_column_int(stmt.get(), 2);
+
+        const int base_attack =
+            sqlite3_column_int(stmt.get(), 3);
+
+        const int base_defense =
+            sqlite3_column_int(stmt.get(), 4);
+
+        const std::string attack_element =
+            sqlite3_column_type(stmt.get(), 5) == SQLITE_NULL
+            ? ""
+            : reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt.get(), 5));
+
+        const std::string defense_element =
+            sqlite3_column_type(stmt.get(), 6) == SQLITE_NULL
+            ? ""
+            : reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt.get(), 6));
+
+        const std::string counter_element =
+            sqlite3_column_type(stmt.get(), 7) == SQLITE_NULL
+            ? ""
+            : reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt.get(), 7));
+
+        const int rarity =
+            sqlite3_column_int(stmt.get(), 8);
+
+        const int min_level =
+            sqlite3_column_int(stmt.get(), 9);
+
+        const int max_level =
+            sqlite3_column_int(stmt.get(), 10);
+
+        validateRecord(
+            id,
+            name,
+            min_level,
+            max_level,
+            "enemy"
+        );
+
+        if (rarity < 1)
+        {
+            throw std::runtime_error(
+                "Invalid enemy rarity for ID " +
+                std::to_string(id) +
+                ": " + std::to_string(rarity)
+            );
+        }
+
+        // Enemy health must be positive.
+        // Attack and defense cannot be negative.
+        if (base_health < 1 ||
+            base_attack < 0 ||
+            base_defense < 0)
+        {
+            throw std::runtime_error(
+                "Invalid enemy statistics for ID: " +
+                std::to_string(id)
+            );
+        }
+
+        Stats stats{};
         stats.health = base_health;
         stats.attack = base_attack;
         stats.defense = base_defense;
 
-        enemies.emplace(id, Enemy(id, name, stats,
-            attack_element, defense_element, counter_element,
-            rarity, min_level, max_level));
+        Enemy enemy(
+            id,
+            name,
+            stats,
+            attack_element,
+            defense_element,
+            counter_element,
+            rarity,
+            min_level,
+            max_level
+        );
+
+        // Reject duplicate enemy IDs.
+        auto [it, inserted] =
+            enemies.emplace(id, std::move(enemy));
+
+        if (!inserted)
+        {
+            throw std::runtime_error(
+                "Duplicate enemy ID: " + std::to_string(id)
+            );
+        }
     }
+
+    // --------------------------------------------------------
+    // Validate Query Completion
+    // --------------------------------------------------------
 
     if (rc != SQLITE_DONE)
     {
-        std::cerr
-            << "[ERROR] Query execution failed: "
-            << sqlite3_errmsg(
-                reinterpret_cast<sqlite3*>(connection)
-            )
-            << '\n';
+        throw std::runtime_error(
+            "Enemies query execution failed: " +
+            std::string(sqlite3_errmsg(connection))
+        );
     }
 
-    sqlite3_finalize(stmt);
     return enemies;
 }
 
@@ -115,8 +250,8 @@ std::map<int, std::unique_ptr<Item>> DatabaseManager::loadItems()
 {
     if (!isOpen())
     {
-        std::cerr << "[ERROR] Database connection is not open.\n";
-        return {};
+        throw std::runtime_error(
+            "Cannot load items: database connection is not open.");
     }
 
     std::map<int, std::unique_ptr<Item>> items;
@@ -126,70 +261,155 @@ std::map<int, std::unique_ptr<Item>> DatabaseManager::loadItems()
         "element, rarity, min_level, max_level "
         "FROM items;";
 
-    sqlite3_stmt* stmt = nullptr;
+    // --------------------------------------------------------
+    // Prepare SQL Statement
+    // --------------------------------------------------------
+
+    sqlite3_stmt* rawStmt = nullptr;
 
     int rc = sqlite3_prepare_v2(
         connection,
         sql,
         -1,
-        &stmt,
+        &rawStmt,
         nullptr
     );
 
-    if (rc != SQLITE_OK) {
-        std::cerr << "Failed to prepare items query: "
-            << sqlite3_errmsg(connection);
-        return items;
+    // RAII: automatically finalize the statement on every exit path.
+    using StatementPtr =
+        std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
+
+    StatementPtr stmt(rawStmt, sqlite3_finalize);
+
+    if (rc != SQLITE_OK)
+    {
+        throw std::runtime_error(
+            "Failed to prepare items query: " +
+            std::string(sqlite3_errmsg(connection))
+        );
     }
 
-    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
-        int id = sqlite3_column_int(stmt, 0);
-        std::string type = sqlite3_column_type(stmt, 1) == SQLITE_NULL ? "" :
-            reinterpret_cast<const char*>(sqlite3_column_text(stmt, 1));
-        std::string name = sqlite3_column_type(stmt, 2) == SQLITE_NULL ? "" :
-            reinterpret_cast<const char*>(sqlite3_column_text(stmt, 2));
+    // --------------------------------------------------------
+    // Load Item Records
+    // --------------------------------------------------------
 
-        int base_attack = sqlite3_column_int(stmt, 3);
-        int base_defense = sqlite3_column_int(stmt, 4);
-        int base_health = sqlite3_column_int(stmt, 5);
+    while ((rc = sqlite3_step(stmt.get())) == SQLITE_ROW)
+    {
+        const int id = sqlite3_column_int(stmt.get(), 0);
 
-        std::string element = sqlite3_column_type(stmt, 6) == SQLITE_NULL ? "" :
-            reinterpret_cast<const char*>(sqlite3_column_text(stmt, 6));
+        const std::string type =
+            sqlite3_column_type(stmt.get(), 1) == SQLITE_NULL
+            ? ""
+            : reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt.get(), 1));
 
-        int rarity = sqlite3_column_int(stmt, 7);
-        int min_level = sqlite3_column_int(stmt, 8);
-        int max_level = sqlite3_column_int(stmt, 9);
+        const std::string name =
+            sqlite3_column_type(stmt.get(), 2) == SQLITE_NULL
+            ? ""
+            : reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt.get(), 2));
 
-        Stats stats;
+        const int base_attack =
+            sqlite3_column_int(stmt.get(), 3);
+
+        const int base_defense =
+            sqlite3_column_int(stmt.get(), 4);
+
+        const int base_health =
+            sqlite3_column_int(stmt.get(), 5);
+
+        const std::string element =
+            sqlite3_column_type(stmt.get(), 6) == SQLITE_NULL
+            ? ""
+            : reinterpret_cast<const char*>(
+                sqlite3_column_text(stmt.get(), 6));
+
+        const int rarity =
+            sqlite3_column_int(stmt.get(), 7);
+
+        const int min_level =
+            sqlite3_column_int(stmt.get(), 8);
+
+        const int max_level =
+            sqlite3_column_int(stmt.get(), 9);
+
+        validateRecord(
+            id,
+            name,
+            min_level,
+            max_level,
+            "item"
+        );
+
+        if (rarity < 1)
+        {
+            throw std::runtime_error(
+                "Invalid equipment rarity for ID " +
+                std::to_string(id) +
+                ": " + std::to_string(rarity)
+            );
+        }
+
+        if (base_health < 0 ||
+            base_attack < 0 ||
+            base_defense < 0)
+        {
+            throw std::runtime_error(
+                "Invalid equipment statistics for ID: " +
+                std::to_string(id)
+            );
+        }
+
+        Stats stats{};
         stats.attack = base_attack;
         stats.defense = base_defense;
         stats.health = base_health;
 
-        // Use the factory to create the correct subclass
-        auto item = ItemFactory::createItem(type, id, name, stats, element, rarity, min_level, max_level);
-        
-        if (item)
+        // Factory constructs the appropriate derived Item type.
+        // Unknown types throw and abort initialization.
+        auto item = ItemFactory::createItem(
+            type,
+            id,
+            name,
+            stats,
+            element,
+            rarity,
+            min_level,
+            max_level
+        );
+
+        // Reject invalid factory results.
+        if (!item)
         {
-            items.emplace(id, std::move(item));
+            throw std::runtime_error(
+                "ItemFactory returned null for item ID: " +
+                std::to_string(id)
+            );
         }
-        else
+
+        // Reject duplicate identifiers rather than silently skipping.
+        auto [it, inserted] =
+            items.emplace(id, std::move(item));
+
+        if (!inserted)
         {
-            std::cerr
-                << "[WARNING] Invalid item definition, ID: "
-                << id << '\n';
+            throw std::runtime_error(
+                "Duplicate item ID: " + std::to_string(id)
+            );
         }
     }
+
+    // --------------------------------------------------------
+    // Validate Query Completion
+    // --------------------------------------------------------
 
     if (rc != SQLITE_DONE)
     {
-        std::cerr
-            << "[ERROR] Query execution failed: "
-            << sqlite3_errmsg(
-                reinterpret_cast<sqlite3*>(connection)
-            )
-            << '\n';
+        throw std::runtime_error(
+            "Items query execution failed: " +
+            std::string(sqlite3_errmsg(connection))
+        );
     }
 
-    sqlite3_finalize(stmt);
     return items;
 }

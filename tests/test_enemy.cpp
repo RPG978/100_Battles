@@ -1,40 +1,42 @@
 #include <catch2/catch_test_macros.hpp>
+#include <stdexcept>
 
 #include "Enemy.h"
 
-TEST_CASE("Enemy rarity remains within valid range",
+TEST_CASE("Enemy rarity validation",
     "[enemy][validation]")
 {
-    SECTION("Below minimum rarity")
+    SECTION("Negative rarity is rejected")
     {
-        Enemy enemy(
-            1, "Invalid Low",
-            Stats{ 100, 20, 10 },
-            "None", "None", "None",
-            -5, 1, 100
+        REQUIRE_THROWS_AS(
+            Enemy(
+                1, "Invalid Low",
+                Stats{ 100, 20, 10 },
+                "None", "None", "None",
+                -5, 1, 100
+            ),
+            std::invalid_argument
         );
-
-        REQUIRE(enemy.getRarity() == 1);
-        REQUIRE(enemy.getRewardGold() >= 0);
-        REQUIRE(enemy.getRewardXP() >= 0);
     }
 
-    SECTION("Above maximum rarity")
+    SECTION("Higher rarity is preserved")
     {
         Enemy enemy(
-            2, "Invalid High",
+            2, "High Rarity",
             Stats{ 100, 20, 10 },
             "None", "None", "None",
             10, 1, 100
         );
 
-        REQUIRE(enemy.getRarity() == 5);
+        REQUIRE(enemy.getRarity() == 10);
+        REQUIRE(enemy.getRewardGold() >= 0);
+        REQUIRE(enemy.getRewardXP() >= 0);
     }
 
-    SECTION("Valid rarity")
+    SECTION("Normal rarity is preserved")
     {
         Enemy enemy(
-            3, "Valid",
+            3, "Normal",
             Stats{ 100, 20, 10 },
             "None", "None", "None",
             3, 1, 100
@@ -63,4 +65,49 @@ TEST_CASE("Enemy rejects negative reward values",
 
     REQUIRE(enemy.getRewardGold() == 0);
     REQUIRE(enemy.getRewardXP() == 0);
+}
+
+TEST_CASE("Enemy rarity 7 scales rewards correctly",
+    "[enemy][rewards][rarity]")
+{
+    constexpr int rarity = 7;
+
+    Enemy enemy(
+        1,
+        "High Rarity Enemy",
+        Stats{ 100, 20, 10 },
+        "None",
+        "None",
+        "None",
+        rarity,
+        1,
+        100
+    );
+
+    SECTION("Rarity is preserved")
+    {
+        REQUIRE(enemy.getRarity() == rarity);
+    }
+
+    SECTION("Gold scales with rarity")
+    {
+        const int gold = enemy.getRewardGold();
+
+        REQUIRE(gold >= rarity * 5);
+        REQUIRE(gold <= rarity * 15);
+
+        // Reward must be a multiple of rarity.
+        REQUIRE(gold % rarity == 0);
+    }
+
+    SECTION("XP scales with rarity")
+    {
+        const int xp = enemy.getRewardXP();
+
+        REQUIRE(xp >= rarity * 10);
+        REQUIRE(xp <= rarity * 25);
+
+        // Reward must be a multiple of rarity.
+        REQUIRE(xp % rarity == 0);
+    }
 }

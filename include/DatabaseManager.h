@@ -6,6 +6,8 @@
 
 struct sqlite3;
 
+class DatabaseManagerTestAccess;
+
 class DatabaseManager {
 public:
 	explicit DatabaseManager(const std::string& dbPath);
@@ -17,6 +19,8 @@ public:
 	bool isOpen() const;
 
 private:
+	friend class DatabaseManagerTestAccess;
+
 	sqlite3* connection = nullptr;
 
 	DatabaseManager(const DatabaseManager&) = delete;

@@ -23,8 +23,8 @@ Enemy::Enemy(
     int rarity,
     int min_level,
     int max_level)
-    : rewardGold(std::clamp(rarity, 1, 5)* roll(5, 15)),
-    rewardXP(std::clamp(rarity, 1, 5)* roll(10, 25)),
+    : rewardGold(rarity* roll(5, 15)),
+    rewardXP(rarity* roll(10, 25)),
     stats(stats),
     id(id),
     name(name),
@@ -34,7 +34,7 @@ Enemy::Enemy(
         defense_element.empty() ? "None" : defense_element),
     counter_element(
         counter_element.empty() ? "None" : counter_element),
-    rarity(std::clamp(rarity, 1, 5)),
+    rarity(rarity),
     min_level(min_level),
     max_level(max_level)
 {
@@ -51,6 +51,13 @@ Enemy::Enemy(
     // --------------------------------------------------------
     // Stat Validation
     // --------------------------------------------------------
+
+    if (rarity < 1)
+    {
+        throw std::invalid_argument(
+            "Enemy rarity must be positive."
+        );
+    }
 
     // Enemies require at least one maximum HP.
     // Attack and defense cannot be negative.
@@ -106,7 +113,7 @@ Enemy::Enemy(
         defense_element.empty() ? "None" : defense_element),
     counter_element(
         counter_element.empty() ? "None" : counter_element),
-    rarity(std::clamp(rarity, 1, 5)),
+    rarity(rarity),
     min_level(min_level),
     max_level(max_level)
 {
@@ -121,6 +128,13 @@ Enemy::Enemy(
     // --------------------------------------------------------
     // Stat Validation
     // --------------------------------------------------------
+
+    if (rarity < 1)
+    {
+        throw std::invalid_argument(
+            "Enemy rarity must be positive."
+        );
+    }
 
     if (this->stats.health < 1)
         this->stats.health = 1;
