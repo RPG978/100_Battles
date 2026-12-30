@@ -2,7 +2,36 @@
 #include "Random.h"
 
 #include <algorithm>
+#include <limits>
+#include <stdexcept>
 
+namespace
+{
+    int calculateReward(
+        int rarity,
+        int minReward,
+        int maxReward)
+    {
+        if (rarity < 1)
+        {
+            throw std::invalid_argument(
+                "Enemy rarity must be positive."
+            );
+        }
+
+        const int baseReward = roll(minReward, maxReward);
+
+        // Prevent multiplication from exceeding INT_MAX.
+        if (rarity > std::numeric_limits<int>::max() / baseReward)
+        {
+            throw std::overflow_error(
+                "Enemy reward calculation overflow."
+            );
+        }
+
+        return rarity * baseReward;
+    }
+}
 
 // ============================================================
 // Construction
@@ -23,8 +52,8 @@ Enemy::Enemy(
     int rarity,
     int min_level,
     int max_level)
-    : rewardGold(rarity* roll(5, 15)),
-    rewardXP(rarity* roll(10, 25)),
+    : rewardGold(calculateReward(rarity, 5, 15)),
+    rewardXP(calculateReward(rarity, 10, 25)),
     stats(stats),
     id(id),
     name(name),

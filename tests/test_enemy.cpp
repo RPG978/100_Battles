@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <stdexcept>
+#include <limits>
 
 #include "Enemy.h"
 
@@ -110,4 +111,49 @@ TEST_CASE("Enemy rarity 7 scales rewards correctly",
         // Reward must be a multiple of rarity.
         REQUIRE(xp % rarity == 0);
     }
+}
+
+TEST_CASE("Enemy rejects reward calculation overflow",
+    "[enemy][rewards][overflow]")
+{
+    REQUIRE_THROWS_AS(
+        Enemy(
+            1,
+            "Overflow Enemy",
+            Stats{ 100, 20, 10 },
+            "None",
+            "None",
+            "None",
+            std::numeric_limits<int>::max(),
+            1,
+            100
+        ),
+        std::overflow_error
+    );
+}
+
+TEST_CASE("Enemy calculates safe rarity rewards",
+    "[enemy][rewards][overflow]")
+{
+    constexpr int rarity = 100;
+
+    Enemy enemy(
+        1,
+        "High Rarity Enemy",
+        Stats{ 100, 20, 10 },
+        "None",
+        "None",
+        "None",
+        rarity,
+        1,
+        100
+    );
+
+    REQUIRE(enemy.getRarity() == rarity);
+
+    REQUIRE(enemy.getRewardGold() >= 500);
+    REQUIRE(enemy.getRewardGold() <= 1500);
+
+    REQUIRE(enemy.getRewardXP() >= 1000);
+    REQUIRE(enemy.getRewardXP() <= 2500);
 }
