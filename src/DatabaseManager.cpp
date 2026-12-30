@@ -109,6 +109,7 @@ std::map<int, Enemy> DatabaseManager::loadEnemies()
         nullptr
     );
 
+    // RAII: automatically finalize the statement on every exit path.
     using StatementPtr =
         std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
 
@@ -220,8 +221,8 @@ std::map<int, Enemy> DatabaseManager::loadEnemies()
         );
 
         // Reject duplicate enemy IDs.
-        auto [it, inserted] =
-            enemies.emplace(id, std::move(enemy));
+        const bool inserted =
+            enemies.emplace(id, std::move(enemy)).second;
 
         if (!inserted)
         {
@@ -388,8 +389,8 @@ std::map<int, std::unique_ptr<Item>> DatabaseManager::loadItems()
         }
 
         // Reject duplicate identifiers rather than silently skipping.
-        auto [it, inserted] =
-            items.emplace(id, std::move(item));
+        const bool inserted =
+            items.emplace(id, std::move(item)).second;
 
         if (!inserted)
         {

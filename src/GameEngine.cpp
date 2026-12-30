@@ -1,6 +1,5 @@
 #include "GameEngine.h"
 #include "Random.h"
-#include "MessageFormatter.h"
 
 #include <algorithm>
 #include <iostream>

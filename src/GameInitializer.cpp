@@ -1,5 +1,8 @@
 #include "GameInitializer.h"
 
+#include "GameEngine.h"
+#include "DatabaseManager.h"
+
 #include <exception>
 #include <filesystem>
 #include <iostream>

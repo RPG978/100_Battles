@@ -2,9 +2,14 @@
 
 #include "Item.h"
 
+// Accessory equipment type.
+//
+// Shared item properties are initialized by Item.
+// Accessory currently adds no category-specific state.
 class Accessory : public Item
 {
 public:
+    // Construction
     Accessory(
         int id,
         const std::string& name,
@@ -14,6 +19,7 @@ public:
         int min_level,
         int max_level);
 
+    // Accessors
     int getId() const { return id; }
     const std::string& getName() const { return name; }
     Stats getStats() const { return stats; }

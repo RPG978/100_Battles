@@ -1,13 +1,13 @@
 #pragma once
-#include <iostream>
-#include <string>
 
-// hp-att-def
-struct Stats {
+// Shared statistics used by players, enemies, and equipment.
+// Values default to zero to ensure predictable initialization.
+struct Stats
+{
     int health = 0;
     int attack = 0;
     int defense = 0;
 };
 
-// Helper function
+// Prints the statistics in a human-readable format.
 void printStats(const Stats& stats);

@@ -2,6 +2,10 @@
 
 #include "ItemFactory.h"
 
+#include "Weapon.h"
+#include "Armor.h"
+#include "Accessory.h"
+
 TEST_CASE("Factory preserves item data through base pointers",
     "[item][factory][polymorphism]")
 {

@@ -9,7 +9,6 @@ set(CMAKE_CXX_STANDARD 20)
 add_library(game
     src/sqlite3.c
     src/Stats.cpp
-    src/StoreEngine.cpp
     src/UIRouter.cpp
     src/Weapon.cpp
     src/Accessory.cpp
@@ -17,14 +16,11 @@ add_library(game
     src/CharacterSelectionUI.cpp
     src/CombatEngine.cpp
     src/DatabaseManager.cpp
-    src/EncounterTable.cpp
     src/Enemy.cpp
     src/EnemyAI.cpp
     src/GameEngine.cpp
     src/GameInitializer.cpp
     src/ItemFactory.cpp
-    src/LevelingSystem.cpp
-    src/MessageFormatter.cpp
     src/Player.cpp
     src/Random.cpp
     # UI implementations

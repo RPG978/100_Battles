@@ -5,9 +5,6 @@
 // ============================================================
 
 #include "Stats.h"
-#include "Weapon.h"
-#include "Armor.h"
-#include "Accessory.h"
 #include "EnemyPersonality.h"
 
 // ============================================================
@@ -92,8 +89,8 @@ public:
     // Combat Statistics
     // --------------------------------------------------------
 
-    // Base statistics include the variance applied
-    // during enemy construction.
+    // Runtime statistics initialized from the database template,
+    // with random variance applied during construction.
     Stats stats;
 
     // Runtime health is updated by CombatEngine.
@@ -152,7 +149,7 @@ public:
     // Encounter Eligibility
     // --------------------------------------------------------
 
-    // Rarity is constrained to the range [1, 5].
+    // Rarity must be positive; no fixed upper limit is imposed.
     int getRarity() const {
         return rarity;
     }

@@ -1,28 +1,40 @@
 #pragma once
-#include <string>
+
 #include <map>
 #include <memory>
+#include <string>
+
 #include "Enemy.h"
+#include "Item.h"
 
 struct sqlite3;
 
 class DatabaseManagerTestAccess;
 
-class DatabaseManager {
+// Manages the SQLite connection and loads game definitions.
+//
+// Owns the database connection.
+// Loaded enemies are returned by value.
+// Loaded items transfer ownership through unique_ptr.
+class DatabaseManager
+{
 public:
-	explicit DatabaseManager(const std::string& dbPath);
-	~DatabaseManager();
+    // Construction and destruction
+    explicit DatabaseManager(const std::string& dbPath);
+    ~DatabaseManager();
 
-	std::map<int, Enemy> loadEnemies();
-	std::map<int, std::unique_ptr<Item>> loadItems();
+    // Data loading
+    std::map<int, Enemy> loadEnemies();
+    std::map<int, std::unique_ptr<Item>> loadItems();
 
-	bool isOpen() const;
+    // Connection state
+    bool isOpen() const;
 
 private:
-	friend class DatabaseManagerTestAccess;
+    friend class DatabaseManagerTestAccess;
 
-	sqlite3* connection = nullptr;
+    sqlite3* connection = nullptr;
 
-	DatabaseManager(const DatabaseManager&) = delete;
-	DatabaseManager& operator=(const DatabaseManager&) = delete;
+    DatabaseManager(const DatabaseManager&) = delete;
+    DatabaseManager& operator=(const DatabaseManager&) = delete;
 };

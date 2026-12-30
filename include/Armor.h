@@ -2,9 +2,14 @@
 
 #include "Item.h"
 
+// Armor equipment type.
+//
+// Shared item properties are initialized by Item.
+// Armor currently adds no category-specific state.
 class Armor : public Item
 {
 public:
+    // Construction
     Armor(
         int id,
         const std::string& name,
@@ -14,6 +19,7 @@ public:
         int min_level,
         int max_level);
 
+    // Accessors
     int getId() const { return id; }
     const std::string& getName() const { return name; }
     Stats getStats() const { return stats; }

@@ -247,9 +247,6 @@ private:
     // The active player is created after character selection.
     std::optional<Player> player1;
 
-    Player player2;
-    Player player3;
-
     ArchetypeData warriorData;
     ArchetypeData rogueData;
     ArchetypeData mageData;
@@ -275,10 +272,6 @@ private:
     std::vector<Weapon*> weaponPool;
     std::vector<Armor*> armorPool;
     std::vector<Accessory*> accessoryPool;
-
-    std::map<int, Weapon> weapons;
-    std::map<int, Armor> armors;
-    std::map<int, Accessory> accessories;
 
     // Points to an enemy owned by the enemies map.
     Enemy* currentEnemy = nullptr;

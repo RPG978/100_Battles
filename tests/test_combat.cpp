@@ -615,3 +615,22 @@ TEST_CASE("Combat log clears when requested",
 
     REQUIRE(engine.getCombatEvents().empty());
 }
+
+TEST_CASE("Zero attack does not cause invalid damage calculations",
+    "[combat][damage][validation]")
+{
+    CombatEngine combat;
+
+    const Stats attacker{ 100, 0, 0 };
+
+    const int damage = combat.testAttackDamage(
+        attacker,
+        0,      // defenderDefense
+        false,  // defenderDefending
+        0,      // defendsInRow
+        false,  // attackerAgro
+        false   // defenderAgroFlag
+    );
+
+    REQUIRE(damage == 1);
+}

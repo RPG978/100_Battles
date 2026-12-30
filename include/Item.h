@@ -5,10 +5,19 @@
 #include <string>
 #include <utility>
 
-// Shared data and ownership interface for equipment items.
+// Shared base class for all equipment types.
+//
+// Owns the common item properties used by Weapon,
+// Armor, and Accessory.
+//
+// Derived classes should not redeclare these members.
 class Item
 {
 public:
+    // --------------------------------------------------------
+    // Construction and Destruction
+    // --------------------------------------------------------
+
     Item(
         int id,
         const std::string& name,
@@ -28,6 +37,10 @@ public:
     }
 
     virtual ~Item() = default;
+
+    // --------------------------------------------------------
+    // Shared Equipment Properties
+    // --------------------------------------------------------
 
     int id;
     std::string name;

@@ -2,6 +2,7 @@
 #include "UIState.h"
 #include "imgui.h"
 #include "CombatEngine.h"
+#include <iostream>
 #include <vector>
 
 static std::vector<std::string> logLines;

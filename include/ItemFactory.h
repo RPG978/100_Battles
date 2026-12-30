@@ -1,13 +1,17 @@
 #pragma once
-#include "Stats.h"
+
 #include "Item.h"
-#include "Weapon.h"
-#include "Armor.h"
-#include "Accessory.h"
+#include "Stats.h"
+
 #include <memory>
 #include <string>
 
-class ItemFactory {
+// Constructs equipment objects from database item definitions.
+//
+// Returns ownership through std::unique_ptr<Item>.
+// Unsupported item types cause an exception.
+class ItemFactory
+{
 public:
     static std::unique_ptr<Item> createItem(
         const std::string& type,

@@ -290,9 +290,6 @@ void CombatEngine::enemyAttack(Player& p, Enemy& e)
 
     p.setCurrentHealth(p.getCurrentHealth() - dmgTotal);
 
-    if (p.getCurrentHealth() < 0)
-        p.setCurrentHealth(0);
-
     playerState.health = p.getCurrentHealth();
 
     // Death takes priority over counterattacking.
@@ -396,6 +393,10 @@ int CombatEngine::calculateDamage(
     // Two consecutive defensive actions provide a full block.
     if (defenderDefending && defendsInRow >= 2)
         return 0;
+
+    // Preserve minimum attack damage and prevent 0/0.
+    if (attackerStats.attack <= 0)
+        return attackerAgro ? 2 : 1;
 
     float defenseMultiplier =
         defenderAgroFlag ? 0.5f : 1.0f;
